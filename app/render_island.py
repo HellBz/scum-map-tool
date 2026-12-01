@@ -250,7 +250,7 @@ def compose_block(bx, by, tiles):
     out = os.path.join(blocks_dir, f'{bx:02d}_{by:02d}.png')
     # atomar schreiben: temp + rename -> kein abgeschnittenes png bei abbruch
     _tmp = out + f'.tmp{args.shard}'
-    Image.fromarray(canvas).save(_tmp)
+    Image.fromarray(canvas).save(_tmp, format='PNG')
     os.replace(_tmp, out)
     # gestufte kopien fuer den leaflet-viewer (schnelles decodieren pro zoom)
     im = Image.fromarray(canvas)
