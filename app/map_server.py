@@ -136,7 +136,7 @@ h1,h1 a{font-family:'Saira Stencil One',Impact,sans-serif;font-weight:normal;
       background:#20566e;overflow:hidden;cursor:grab}
 #mapc:active{cursor:grabbing}
 #mapin{position:absolute;inset:0;transform-origin:0 0}
-#mapin img{display:block;position:absolute}
+#mapin img{display:block;position:absolute;opacity:0;transition:opacity .5s}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:999;
        align-items:center;justify-content:center;cursor:zoom-out}
 #modal img{max-width:95vw;max-height:95vh;border:1px solid #555;box-shadow:0 0 80px #000}
@@ -185,16 +185,29 @@ function gov(){
 }
 function zoom(id){
   const im=document.getElementById('mimg'),sp=document.getElementById('mspin');
+  im.removeAttribute('src');                       // altes bild weg (kein stale frame)
   im.style.display='none'; sp.style.display='block';
   im.onload=()=>{sp.style.display='none';im.style.display='block'};
-  im.onerror=()=>{im.onerror=null;im.src='/blocks/'+id+'.png'};  // fallback roh-png
+  im.onerror=()=>{
+    im.onerror=()=>{document.getElementById('modal').style.display='none'};
+    im.src='/blocks/'+id+'.png';                   // fallback roh-png
+  };
   im.src='/blocks_mid/'+id+'.jpg';
   document.getElementById('modal').style.display='flex';
 }
 // karte zoomen: mausrad = zoom zum cursor, ziehen = pannen, doppelklick = reset
-let mz=1,mx=0,my=0;
+let mz=1,mx=0,my=0,hi=false;
 const mfr=document.getElementById('mapc'), min=document.getElementById('mapin');
-function upd(){min.style.transform=`translate(${mx}px,${my}px) scale(${mz})`}
+function upd(){
+  min.style.transform=`translate(${mx}px,${my}px) scale(${mz})`;
+  const want=mz>=2;                          // reinzoomen -> mid-auflösung
+  if(want!==hi){hi=want;
+    min.querySelectorAll('img').forEach((im,i)=>setTimeout(()=>{
+      im.src=im.src.replace(hi?'blocks_low':'blocks_mid',
+                            hi?'blocks_mid':'blocks_low');
+    }, i*30));                               // gestaffelt, kein batch-hit
+  }
+}
 mfr.addEventListener('wheel',e=>{
   e.preventDefault();
   const r=mfr.getBoundingClientRect(), k=e.deltaY<0?1.3:1/1.3,
@@ -253,15 +266,44 @@ function paint(s){
   mc.style.aspectRatio=(lay.w||1)+'/'+(lay.h||1);
   mfr.style.aspectRatio=mc.style.aspectRatio;
   gov();
+  // bloecke exakt auf ihre 1500m-zelle geclippt -> keine schlitze/ueberlappung
+  const mpp=lay.m_per_px||0.17, pitch=150000.0/mpp;
   for(const [name,[ax,ay,bw,bh]] of Object.entries(lay.blocks||{})){
     if(!done.has(name) || document.getElementById('bm_'+name)) continue;
+    const bx=+name.slice(0,2), by=+name.slice(3,5),
+          cl=(X1/100-(B/100+(bx+1)*1500))/mpp,   // zell-anker in insel-px
+          ct=(Y1/100-(B/100+(by+1)*1500))/mpp;
+    // rand-bloecke: ueberlapp richtung bildrand mit anzeigen (echtes wasser)
+    let dl=cl, dt=ct, dr=cl+pitch, db=ct+pitch;
+    if(bx===9) dl=Math.min(dl,ax);          // bild-links (ost)
+    if(bx===0) dr=Math.max(dr,ax+bw);       // bild-rechts (west)
+    if(by===9) dt=Math.min(dt,ay);          // bild-oben (nord)
+    if(by===0) db=Math.max(db,ay+bh);       // bild-unten (sued)
+    const d=document.createElement('div');
+    d.id='bm_'+name;
+    d.style.cssText=`position:absolute;overflow:hidden;`+
+      `left:${dl/lay.w*100}%;top:${dt/lay.h*100}%;`+
+      `width:${(dr-dl)/lay.w*100}%;height:${(db-dt)/lay.h*100}%`;
     const im=document.createElement('img');
-    im.id='bm_'+name; im.loading='lazy';
-    im.src='/blocks_low/'+name+'.jpg';
-    im.style.cssText=`left:${ax/lay.w*100}%;top:${ay/lay.h*100}%;`+
-      `width:${bw/lay.w*100}%`;
-    im.onclick=()=>zoom(name);
-    mc.append(im);
+    im.loading='lazy';
+    im.onload=()=>{im.style.opacity=1};
+    im.src='/'+(hi?'blocks_mid':'blocks_low')+'/'+name+'.jpg';
+    im.style.cssText=`position:absolute;`+
+      `left:${(ax-dl)/(dr-dl)*100}%;top:${(ay-dt)/(db-dt)*100}%;`+
+      `width:${bw/(dr-dl)*100}%`;
+    d.onclick=()=>zoom(name);
+    d.dataset.ver=(s.ver&&s.ver[name])||'';
+    d.append(im); mc.append(d);
+  }
+  // neu gerenderte bloecke: bild erneuern ohne reload (version=mtime)
+  if(s.ver) for(const name of done){
+    const d=document.getElementById('bm_'+name);
+    if(d && d.dataset.ver && +d.dataset.ver!==s.ver[name]){
+      d.dataset.ver=s.ver[name];
+      const im=d.querySelector('img');
+      im.style.opacity=0;
+      im.src='/'+(hi?'blocks_mid':'blocks_low')+'/'+name+'.jpg?v='+s.ver[name];
+    }
   }
 }
 function poll(){
@@ -466,6 +508,11 @@ class H(http.server.BaseHTTPRequestHandler):
                     try: cur.append(json.load(open(os.path.join(wdir, cf)))['current'])
                     except Exception: pass
             d['current'] = cur
+            # version = mtime pro block-png -> client laedt geaenderte bilder neu
+            bdir = os.path.join(BASE, 'island_work', 'blocks')
+            d['ver'] = {f[:-4]: int(os.path.getmtime(os.path.join(bdir, f)))
+                        for f in os.listdir(bdir) if f.endswith('.png')} \
+                       if os.path.isdir(bdir) else {}
             self._send(json.dumps(d), 'application/json')
         elif path == '/force':
             b = q.get('b', [''])[0]

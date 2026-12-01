@@ -268,24 +268,50 @@ def block_anchor(bx, by):
     return (int((IX1/100 - east_m) / m_per_px),
             int((IY1/100 - north_m) / m_per_px))
 
-CROP = 20            # gefederter block-rand abschneiden (15px feder + puffer)
+def cell_bounds(bx, by):
+    """nominale 1500m-zelle in insel-px. grenzen werden von beiden
+    nachbar-zellen identisch gerundet -> zellen kleben nahtlos."""
+    x0 = round((IX1 - (BX0 + (bx+1)*bcm)) / mpp_cm)
+    x1 = round((IX1 - (BX0 + bx*bcm))     / mpp_cm)
+    y0 = round((IY1 - (BY0 + (by+1)*bcm)) / mpp_cm)
+    y1 = round((IY1 - (BY0 + by*bcm))     / mpp_cm)
+    return x0, y0, x1, y1
+
+def grid_rect():
+    """block-grid-rechteck (-9048..+5952) in insel-px."""
+    return (round((IX1 - BX1) / mpp_cm), round((IY1 - BY1) / mpp_cm),
+            round((IX1 - BX0) / mpp_cm), round((IY1 - BY0) / mpp_cm))
+
 def update_preview():
+    # nur die nominale zelle pro block einkleben (ueberlapp/feder weglassen);
+    # rand-bloecke fuellen zusaetzlich den rand-ring ausserhalb des grids
+    # mit ihrem gerenderten ueberlapp (echtes wasser statt fuellfarbe).
     scale = 6000.0 / max(W_px, H_px)
     pw, ph = int(W_px*scale), int(H_px*scale)
+    gx0, gy0, gx1, gy1 = grid_rect()
     prev = np.full((ph, pw, 3), SEA, np.uint8)
     for f in sorted(os.listdir(blocks_dir)):
         if not f.endswith('.png'): continue
         bx, by = int(f[:2]), int(f[3:5])
-        img = np.asarray(Image.open(os.path.join(blocks_dir, f)))[CROP:, CROP:]
-        x0, y0 = block_anchor(bx, by)
-        x0 += CROP; y0 += CROP
-        s0, s1 = int(x0*scale), int(y0*scale)
-        s2 = s0 + max(2, int(img.shape[1]*scale))
-        s3 = s1 + max(2, int(img.shape[0]*scale))
-        t = cv2.resize(img, (s2-s0, s3-s1))
-        x1, y1 = min(s2, pw), min(s3, ph)
-        if s1 < ph and s0 < pw and s0 >= 0 and s1 >= 0:
-            prev[s1:y1, s0:x1] = t[:y1-s1, :x1-s0]
+        img = np.asarray(Image.open(os.path.join(blocks_dir, f)))
+        ax, ay = block_anchor(bx, by)
+        x0, y0, x1, y1 = cell_bounds(bx, by)
+        # zelle + (bei rand-bloecken) der grid-aussen liegende ueberlapp
+        regs = [(x0, y0, x1, y1)]
+        iw, ih = ax + img.shape[1], ay + img.shape[0]
+        if bx == nbx-1: regs.append((x0-10000, ay, x0, ih))   # rand links (ost)
+        if bx == 0:     regs.append((x1, ay, x1+10000, ih))   # rand rechts (west)
+        if by == nby-1: regs.append((ax, y0-10000, iw, y0))   # rand oben (nord)
+        if by == 0:     regs.append((ax, y1, iw, y1+10000))   # rand unten (sued)
+        for (rx0, ry0, rx1, ry1) in regs:
+            vx0, vx1 = max(rx0, ax, 0), min(rx1, ax + img.shape[1], W_px)
+            vy0, vy1 = max(ry0, ay, 0), min(ry1, ay + img.shape[0], H_px)
+            if vx1 <= vx0 or vy1 <= vy0: continue
+            dx0, dy0 = int(vx0*scale), int(vy0*scale)
+            dx1, dy1 = min(pw, int(vx1*scale)), min(ph, int(vy1*scale))
+            if dx1 <= dx0 or dy1 <= dy0: continue
+            t = cv2.resize(img[vy0-ay:vy1-ay, vx0-ax:vx1-ax], (dx1-dx0, dy1-dy0))
+            prev[dy0:dy1, dx0:dx1] = t
     Image.fromarray(prev).save(os.path.join(args.workdir, 'island_preview.png'))
 
 only = set(tuple(int(v) for v in s.split(',')) for s in args.only.split(';')) if args.only else None
@@ -372,14 +398,21 @@ def assemble():
                 if not f.endswith('.png'): continue
                 bx, by = int(f[:2]), int(f[3:5])
                 img = np.asarray(Image.open(os.path.join(blocks_dir, f)))
-                ix, iy = block_anchor(bx, by)
-                ix += CROP; iy += CROP
-                img = img[CROP:, CROP:]
-                ry0, ry1 = max(iy, y0), min(iy+img.shape[0], y0+CH)
-                rx0, rx1 = max(ix, 0), min(ix+img.shape[1], W_px)
-                if ry1 <= ry0 or rx1 <= rx0: continue
-                band[ry0-y0:ry1-y0, rx0:rx1] = \
-                    img[ry0-iy:ry1-iy, rx0-ix:rx1-ix]
+                ax, ay = block_anchor(bx, by)
+                x0, y0c, x1, y1 = cell_bounds(bx, by)
+                iw, ih = ax + img.shape[1], ay + img.shape[0]
+                regs = [(x0, y0c, x1, y1)]
+                if bx == nbx-1: regs.append((x0-10000, ay, x0, ih))
+                if bx == 0:     regs.append((x1, ay, x1+10000, ih))
+                if by == nby-1: regs.append((ax, y0c-10000, iw, y0c))
+                if by == 0:     regs.append((ax, y1, iw, y1+10000))
+                for (rx0, ry0c, rx1, ry1) in regs:
+                    vx0, vx1 = max(rx0, ax, 0), min(rx1, ax + img.shape[1], W_px)
+                    vy0, vy1 = max(ry0c, ay, 0), min(ry1, ay + img.shape[0], H_px)
+                    cy0, cy1 = max(vy0, y0), min(vy1, y0+CH)
+                    if cy1 <= cy0 or vx1 <= vx0: continue
+                    band[cy0-y0:cy1-y0, vx0:vx1] = \
+                        img[cy0-ay:cy1-ay, vx0-ax:vx1-ax]
             yield band
     with tifffile.TiffWriter(args.out, bigtiff=True) as tif:
         for band in bands():
