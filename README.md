@@ -10,8 +10,10 @@ Live-Status-Seite.
 ## Schnellstart
 
 ```
-start.bat        :: server + 5 render-shards + browser
-start.bat 8      :: mit 8 shards
+start.bat        :: windows doppelklick
+./start.sh       :: bash/linux
+python start.py  :: universal (jedes OS)
+start.py 8       :: mit 8 shards statt 5
 ```
 
 Status-Seite: http://localhost:27721/island  (Raster + Live-Karte, Klick = Force-Load)
@@ -21,7 +23,7 @@ Zoom-Viewer:  http://localhost:27721/insel
 
 ```
 scum-map-tool/
-+-- start.bat              <- Einstieg (Doppelklick)
++-- start.bat / start.sh / start.py   <- Einstieg (alle drei machen dasselbe)
 +-- app/                   <- die eigentlichen Tools
 |   +-- render_island.py   Haupt-Pipeline: Bloecke -> island.tif (--shard i/n, --only)
 |   +-- map_server.py      HTTP :27721 — /island Status, /insel Leaflet, /force Queue
