@@ -38,6 +38,7 @@ scum-map-tool/
 +-- bin/                   <- patched scumstudio.exe + DLLs (win-x64)
 +-- scumstudio/            <- patched ScumStudio source (MIT, (c) ALLAWI)
 |                            see scumstudio/PATCHES.md for our changes
+|                            upstream: github.com/ALLAWI32/SCUM-Modding-Studio
 +-- requirements.txt       pillow numpy opencv-python tifffile
 ```
 
@@ -79,3 +80,14 @@ scum-map-tool/
 - `pip install -r requirements.txt`
 - ~4 GB RAM per parallel shard
 - .NET 8 SDK only if you want to rebuild `scumstudio/` -> `bin/`
+
+## Credits
+
+- **[ScumStudio](https://github.com/ALLAWI32/SCUM-Modding-Studio)** by
+  [ALLAWI](https://github.com/ALLAWI32) (MIT license) — the renderer this
+  tool builds on. Our additions (`--shots` batch mode, `--sea`,
+  `--no-atmos`) are documented in `scumstudio/PATCHES.md`.
+- Optional: [Hugin/enblend](https://hugin.sourceforge.io/) for the legacy
+  `scum_map.py` stitch path.
+- SCUM © Gamepires / Jagex — this tool only renders data from your local
+  game install, no game assets are redistributed.
