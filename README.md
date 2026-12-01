@@ -81,12 +81,15 @@ scum-map-tool/
 - ~4 GB RAM per parallel shard
 - .NET 8 SDK only if you want to rebuild `scumstudio/` -> `bin/`
 
-## Credits
+## Credits & licence
 
+- **scum-map-tool** itself: MIT, (c) HellBz (see `LICENSE`).
 - **[ScumStudio](https://github.com/ALLAWI32/SCUM-Modding-Studio)** by
-  [ALLAWI](https://github.com/ALLAWI32) (MIT license) — the renderer this
-  tool builds on. Our additions (`--shots` batch mode, `--sea`,
-  `--no-atmos`) are documented in `scumstudio/PATCHES.md`.
+  [ALLAWI](https://github.com/ALLAWI32) — MIT. Bundled as source in
+  `scumstudio/` (original `LICENSE` included) and compiled in `bin/`
+  (`bin/LICENSE` + `bin/THIRD-PARTY-NOTICES.md`). Our additions
+  (`--shots` batch mode, `--sea`, `--no-atmos`) are documented in
+  `scumstudio/PATCHES.md`.
 - Optional: [Hugin/enblend](https://hugin.sourceforge.io/) for the legacy
   `scum_map.py` stitch path.
 - SCUM © Gamepires / Jagex — this tool only renders data from your local
