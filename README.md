@@ -54,13 +54,22 @@ scum-map-tool/
 - **Robust**: PNG-Verify, atomares Schreiben, resumable (fertige
   Kacheln/Bloecke werden uebersprungen).
 
-## Konfiguration (env)
+## Konfiguration
 
-| Variable | Default | Zweck |
-|---|---|---|
-| `SCUM_CLI` | `bin\scumstudio.exe` | Pfad zur gepatchten CLI |
-| `SCUM_PAKS` | `G:\...\SCUM\Content\Paks` | SCUM game paks |
-| `ENBLEND` | Hugin-Installation | nur fuer `scum_map.py` |
+`config.json` im repo-root — Reihenfolge: **env-var > config.json > auto-detect**
+(auto-detect scannt die steam libraryfolders nach den SCUM-paks):
+
+```json
+{ "scum_paks": "G:\\...\\SCUM\\Content\\Paks",
+  "scum_cli":  "bin/scumstudio.exe",
+  "enblend":   "C:/Program Files/Hugin/bin/enblend.exe" }
+```
+
+| env-var | ueberschreibt |
+|---|---|
+| `SCUM_CLI` | `scum_cli` |
+| `SCUM_PAKS` | `scum_paks` |
+| `ENBLEND` | `enblend` |
 
 ## Voraussetzungen
 
