@@ -11,9 +11,10 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 sys.stdout.reconfigure(line_buffering=True)
 
-CLI     = 'C:/Users/stefa/Documents/ScumStudio/bin/scumstudio.exe'
-ENBLEND = 'C:/Program Files/Hugin/bin/enblend.exe'
-PAKS    = r'G:\SteamLibrary\steamapps\common\SCUM\SCUM\Content\Paks'
+HERE    = os.path.dirname(os.path.abspath(__file__))
+CLI     = os.environ.get('SCUM_CLI', os.path.join(HERE, '..', 'bin', 'scumstudio.exe'))
+ENBLEND = os.environ.get('ENBLEND', 'C:/Program Files/Hugin/bin/enblend.exe')
+PAKS    = os.environ.get('SCUM_PAKS', r'G:\SteamLibrary\steamapps\common\SCUM\SCUM\Content\Paks')
 
 ap = argparse.ArgumentParser(description='SCUM Insel-Map: ortho-artige Kachel-Renders + enblend Stitch')
 ap.add_argument('--cx', type=float, required=True, help='Zentrum X in cm (UE)')

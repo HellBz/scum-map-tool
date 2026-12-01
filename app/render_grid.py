@@ -3,8 +3,9 @@
 import subprocess, sys, os, json
 sys.stdout.reconfigure(line_buffering=True)
 
-CLI='C:/Users/stefa/Documents/ScumStudio/bin/scumstudio.exe'
-PAKS=r'G:\SteamLibrary\steamapps\common\SCUM\SCUM\Content\Paks'
+HERE=os.path.dirname(os.path.abspath(__file__))
+CLI=os.environ.get('SCUM_CLI', os.path.join(HERE, '..', 'bin', 'scumstudio.exe'))
+PAKS=os.environ.get('SCUM_PAKS', r'G:\SteamLibrary\steamapps\common\SCUM\SCUM\Content\Paks')
 CX,CY,NX,NY,STEP,FOV,DIST,SIZE,OUT = sys.argv[1:10]
 CX,CY=float(CX),float(CY); NX,NY=int(NX),int(NY); STEP=float(STEP)
 DIST_M=float(DIST)

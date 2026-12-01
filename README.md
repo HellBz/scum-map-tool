@@ -7,64 +7,61 @@ Rendert die gesamte 15x15 km Spielwelt als Kachel-Mosaik (17,1 cm/px,
 mit automatischer Drift-Korrektur, welt-verankerter Komposition und
 Live-Status-Seite.
 
+## Schnellstart
+
+```
+start.bat        :: server + 5 render-shards + browser
+start.bat 8      :: mit 8 shards
+```
+
+Status-Seite: http://localhost:27721/island  (Raster + Live-Karte, Klick = Force-Load)
+Zoom-Viewer:  http://localhost:27721/insel
+
+## Struktur
+
+```
+scum-map-tool/
++-- start.bat              <- Einstieg (Doppelklick)
++-- app/                   <- die eigentlichen Tools
+|   +-- render_island.py   Haupt-Pipeline: Bloecke -> island.tif (--shard i/n, --only)
+|   +-- map_server.py      HTTP :27721 — /island Status, /insel Leaflet, /force Queue
+|   +-- export_sectors.py  25 Sektor-Karten (Z4..D0) aus Block-PNGs schneiden
+|   +-- make_tiles.py      PNG -> Leaflet-Tile-Pyramide (CRS.Simple)
+|   +-- gen_block_previews.py   blocks_mid/ + blocks_low/ JPEGs
+|   +-- scum_map.py        Einzel-Gebiet rendern + enblend-Stitch
+|   +-- calib_tool.py      Kachel-Abstand per Hand kalibrieren (Tkinter)
+|   +-- render_grid.py     Minimaler Grid-Renderer (Referenz)
+|   +-- data/heightmap_fine.csv   Terrain-Hoehen (Kamera-Alt + Land-Maske)
+|   +-- island_work/       <- Arbeitsordner (wird angelegt; tiles/, blocks/, logs)
++-- bin/                   <- gepatchte scumstudio.exe + DLLs (ScumStudio-Fork, MIT)
++-- requirements.txt       pillow numpy opencv-python tifffile
+```
+
 ## Wie es funktioniert
 
-```
-scumstudio.exe (gepatcht)     render_island.py            map_server.py
-+ SCUM game paks        -->   10x10 Bloecke a 1.5km   -->   /island Status-Grid
-                              je 7x7 Kacheln a 2048px       /insel Leaflet-Viewer
-                              matchTemplate + LSQ           Force-Load-Queue
-                              --> blocks/*.png
-                              --> island.tif (BigTIFF)
-```
+- **Renderer**: `bin/scumstudio.exe` (gepatchter ScumStudio-Fork) mit
+  `--shots`-Batch-Modus — einmal Level laden, ~50 Screenshots pro Prozess.
+  Flags: `--sea`, `--no-atmos`, `--no-shadows`, konstante Kameradistanz,
+  `--pitch -89.9`, `--yaw -90`.
+- **Stitching**: Kacheln paarweise per `cv2.matchTemplate` vermessen
+  (begrenztes Suchfenster) + Least-Squares — kein Drift. 15px Alpha-Feder,
+  ~15 % Ueberlappung.
+- **Weltgrenzen**: -9048 m .. +5952 m beide Achsen (5x5 Sektoren a 3 km,
+  aus Landscape-Sublevel-Dumps vermessen). Echtes gerendertes Wasser
+  jenseits der Grenze bleibt erhalten, Artefakte werden maskiert.
+- **Robust**: PNG-Verify, atomares Schreiben, resumable (fertige
+  Kacheln/Bloecke werden uebersprungen).
 
-- **Renderer**: `scumstudio.exe` (ScumStudio-Fork, MIT) mit `--shots`-Batch-Modus —
-  einmal Level laden, ~50 Screenshots pro Prozess. Flags: `--sea`, `--no-atmos`,
-  `--no-shadows`, konstante Kameradistanz, `--pitch -89.9`, `--yaw -90`.
-- **Stitching**: Kacheln werden paarweise per `cv2.matchTemplate` vermessen
-  (begrenztes Suchfenster) und per Least-Squares angeglichen — kein Drift.
-  15px Alpha-Feder an Blockkanten, Ueberlappung ~15 %.
-- **Weltgrenzen**: -9048 m .. +5952 m auf beiden Achsen (5x5 Sektoren a 3 km,
-  aus den Landscape-Sublevel-Dumps vermessen). Echtes gerendertes Wasser
-  jenseits der Grenze bleibt erhalten, Terrain-Artefakte werden maskiert.
-- **Robust**: PNG-Verify, atomares Schreiben, resumable — Kacheln/Bloecke
-  werden uebersprungen wenn vorhanden und valide.
+## Konfiguration (env)
 
-## Dateien
-
-| Datei | Zweck |
-|---|---|
-| `render_island.py` | Haupt-Pipeline: Bloecke rendern -> `island.tif`. `--shard i/n` parallel, `--only bx,by` gezielt, `--block 1500` |
-| `map_server.py` | HTTP-Server (:27721): `/island` Live-Status (10x10-Grid + komponierte Karte, kein Reload), `/insel` Leaflet-Zoom, `/force?b=` Force-Load |
-| `export_sectors.py` | Schneidet die 25 SCUM-Sektor-Karten (Z4..D0) aus den Block-PNGs |
-| `make_tiles.py` | Grosse PNG -> Leaflet-Tile-Pyramide (CRS.Simple) |
-| `gen_block_previews.py` | `blocks_mid/` (1/4) + `blocks_low/` (1/8) JPEGs |
-| `scum_map.py` | Einzel-Gebiet rendern + enblend-Stitch (Vorgaenger, weiterhin nutzbar) |
-| `calib_tool.py` | Kachel-Abstand per Hand kalibrieren (Tkinter-UI) |
-| `render_grid.py` | Minimaler frueher Grid-Renderer (Referenz) |
-| `data/heightmap_fine.csv` | Terrain-Hoehen fuer Kamera-Alt + Land-Maske |
-
-## Nutzung
-
-```bat
-pip install -r requirements.txt
-
-:: ganze Insel, 5 parallele Shards:
-for /l %i in (0,1,4) do start python render_island.py --block 1500 --shard %i --shards 5
-
-:: Status + Viewer:
-python map_server.py
-::   http://localhost:27721/island   <- Raster + Live-Karte + Klick = Force-Load
-::   http://localhost:27721/insel    <- zoombare Karte
-
-:: danach:
-python export_sectors.py            :: 25 Sektorkarten Z4..D0
-python make_tiles.py island.png tiles/
-```
+| Variable | Default | Zweck |
+|---|---|---|
+| `SCUM_CLI` | `bin\scumstudio.exe` | Pfad zur gepatchten CLI |
+| `SCUM_PAKS` | `G:\...\SCUM\Content\Paks` | SCUM game paks |
+| `ENBLEND` | Hugin-Installation | nur fuer `scum_map.py` |
 
 ## Voraussetzungen
 
-- SCUM installiert (Paks unter `...\SCUM\Content\Paks`)
-- **Gepatchte ScumStudio CLI** (`--shots`-Batch, `--sea`, `--no-atmos`) —
-  Pfad oben in den Skripten (`CLI = .../ScumStudio/bin/scumstudio.exe`)
-- Windows; ~4 GB RAM pro paralleler Instanz
+- SCUM installiert (Paks)
+- `pip install -r requirements.txt`
+- ~4 GB RAM pro parallelem Shard

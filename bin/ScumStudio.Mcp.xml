@@ -1,0 +1,747 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>ScumStudio.Mcp</name>
+    </assembly>
+    <members>
+        <member name="T:ScumStudio.Mcp.Protocol.McpJson">
+            <summary>JSON settings of the MCP server (camelCase, enums as strings, readable non-ASCII text).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpJson.Compact">
+            <summary>Single-line JSON (wire format).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpJson.Indented">
+            <summary>Indented JSON (tool results shown to the AI).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpServerInfo">
+            <summary>Who the server is (the <c>serverInfo</c> of <c>initialize</c>) and what it tells the AI.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServerInfo.Name">
+            <summary>Programmatic name.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServerInfo.Title">
+            <summary>Display name.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServerInfo.Version">
+            <summary>Version.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServerInfo.Instructions">
+            <summary>Usage instructions for the AI (the <c>instructions</c> field of the initialize result).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpSession">
+            <summary>One client connection's state (stdio process, or an HTTP <c>Mcp-Session-Id</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpSession.Id">
+            <summary>Session id (sent as <c>Mcp-Session-Id</c> over HTTP).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpSession.ProtocolVersion">
+            <summary>Negotiated protocol version, after <c>initialize</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpSession.ClientName">
+            <summary>Client name from <c>clientInfo</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpSession.ClientVersion">
+            <summary>Client version from <c>clientInfo</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpSession.Initialized">
+            <summary>True after <c>notifications/initialized</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpSession.LastSeen">
+            <summary>Last message time.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpToolCalled">
+            <summary>Raised after every tool call (activity log of the app).</summary>
+            <param name="Session">Calling session.</param>
+            <param name="Tool">Tool name.</param>
+            <param name="Arguments">Arguments as JSON text.</param>
+            <param name="IsError">True when the tool reported an error.</param>
+            <param name="Summary">The result's <see cref="P:ScumStudio.Mcp.Protocol.McpToolResult.Summary"/>, else its compact JSON or first text line (≤ 200 characters).</param>
+            <param name="Duration">Run time.</param>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolCalled.#ctor(ScumStudio.Mcp.Protocol.McpSession,System.String,System.String,System.Boolean,System.String,System.TimeSpan)">
+            <summary>Raised after every tool call (activity log of the app).</summary>
+            <param name="Session">Calling session.</param>
+            <param name="Tool">Tool name.</param>
+            <param name="Arguments">Arguments as JSON text.</param>
+            <param name="IsError">True when the tool reported an error.</param>
+            <param name="Summary">The result's <see cref="P:ScumStudio.Mcp.Protocol.McpToolResult.Summary"/>, else its compact JSON or first text line (≤ 200 characters).</param>
+            <param name="Duration">Run time.</param>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolCalled.Session">
+            <summary>Calling session.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolCalled.Tool">
+            <summary>Tool name.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolCalled.Arguments">
+            <summary>Arguments as JSON text.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolCalled.IsError">
+            <summary>True when the tool reported an error.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolCalled.Summary">
+            <summary>The result's <see cref="P:ScumStudio.Mcp.Protocol.McpToolResult.Summary"/>, else its compact JSON or first text line (≤ 200 characters).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolCalled.Duration">
+            <summary>Run time.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpServer">
+            <summary>
+            Model Context Protocol server core: JSON-RPC 2.0 dispatch of <c>initialize</c>, <c>ping</c>, <c>tools/list</c>,
+            <c>tools/call</c> and the notifications, independent of the transport (stdio or Streamable HTTP). Tool calls run one at
+            a time (the studio's state is not built for concurrent edits); <c>ping</c> and cancellation are answered meanwhile.
+            Implements the tool subset of MCP revisions 2024-11-05 to 2025-11-25.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServer.SupportedProtocolVersions">
+            <summary>Protocol revisions this server speaks, newest first.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpServer.ErrorCodes">
+            <summary>JSON-RPC error codes.</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Protocol.McpServer.ErrorCodes.ParseError">
+            <summary>Invalid JSON.</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Protocol.McpServer.ErrorCodes.InvalidRequest">
+            <summary>Not a valid request object.</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Protocol.McpServer.ErrorCodes.MethodNotFound">
+            <summary>Unknown method.</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Protocol.McpServer.ErrorCodes.InvalidParams">
+            <summary>Invalid parameters (also: unknown tool).</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Protocol.McpServer.ErrorCodes.InternalError">
+            <summary>Internal error.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpServer.#ctor(ScumStudio.Mcp.Protocol.McpServerInfo,System.Collections.Generic.IEnumerable{ScumStudio.Mcp.Protocol.McpTool},Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates the server.</summary>
+            <exception cref="T:System.ArgumentException">Two tools share a name.</exception>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServer.Info">
+            <summary>Server identity and instructions.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServer.Tools">
+            <summary>Registered tools, in registration order.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpServer.CallCount">
+            <summary>Number of tool calls handled.</summary>
+        </member>
+        <member name="E:ScumStudio.Mcp.Protocol.McpServer.ToolCalled">
+            <summary>Raised after each tool call (on the calling thread).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpServer.HandleMessageAsync(System.String,ScumStudio.Mcp.Protocol.McpSession,System.Threading.CancellationToken)">
+            <summary>
+            Handles one wire message (a JSON-RPC object, or a batch array) and returns the response text, or null when nothing
+            is to be sent back (notifications, responses).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpServer.IsInitializeRequest(System.Text.Json.JsonElement)">
+            <summary>True when <paramref name="message"/> is an <c>initialize</c> request (HTTP transport: starts a session).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpServer.HandleAsync(System.Text.Json.JsonElement,ScumStudio.Mcp.Protocol.McpSession,System.Threading.CancellationToken)">
+            <summary>Handles one parsed message.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpServer.NegotiateVersion(System.String)">
+            <summary>Picks the protocol version: the client's when supported, else the newest this server speaks.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpServer.Error(System.Text.Json.Nodes.JsonNode,System.Int32,System.String)">
+            <summary>A JSON-RPC error response.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpTool">
+            <summary>
+            One MCP tool: name, description, JSON Schema of its arguments, behaviour hints and the handler. See the MCP
+            specification, "Server features / Tools" (<c>tools/list</c>, <c>tools/call</c>).
+            </summary>
+            <param name="Name">Unique tool name (<c>snake_case</c>).</param>
+            <param name="Description">What the tool does, written for the AI (units, conventions, side effects).</param>
+            <param name="InputSchema">JSON Schema (<c>type: object</c>) of the arguments.</param>
+            <param name="Handler">Runs the tool.</param>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpTool.#ctor(System.String,System.String,System.Text.Json.Nodes.JsonObject,System.Func{ScumStudio.Mcp.Protocol.ToolCall,System.Threading.CancellationToken,System.Threading.Tasks.Task{ScumStudio.Mcp.Protocol.McpToolResult}})">
+            <summary>
+            One MCP tool: name, description, JSON Schema of its arguments, behaviour hints and the handler. See the MCP
+            specification, "Server features / Tools" (<c>tools/list</c>, <c>tools/call</c>).
+            </summary>
+            <param name="Name">Unique tool name (<c>snake_case</c>).</param>
+            <param name="Description">What the tool does, written for the AI (units, conventions, side effects).</param>
+            <param name="InputSchema">JSON Schema (<c>type: object</c>) of the arguments.</param>
+            <param name="Handler">Runs the tool.</param>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.Name">
+            <summary>Unique tool name (<c>snake_case</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.Description">
+            <summary>What the tool does, written for the AI (units, conventions, side effects).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.InputSchema">
+            <summary>JSON Schema (<c>type: object</c>) of the arguments.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.Handler">
+            <summary>Runs the tool.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.Title">
+            <summary>Human-readable title.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.ReadOnly">
+            <summary>The tool does not modify anything (<c>readOnlyHint</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.Destructive">
+            <summary>The tool may delete or overwrite (<c>destructiveHint</c>); journaled edits are undoable but still reported.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.Idempotent">
+            <summary>Calling twice with the same arguments has no additional effect (<c>idempotentHint</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpTool.OpenWorld">
+            <summary>The tool reaches outside the studio (<c>openWorldHint</c>): file system writes, other programs.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpTool.ToListEntry">
+            <summary>The <c>tools/list</c> entry.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.McpToolResult">
+            <summary>Result of a tool call: content blocks (text, images), optional structured JSON, error flag.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolResult.Content">
+            <summary>Content blocks in order.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolResult.Structured">
+            <summary>Structured result (also serialized into a text block for older clients).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolResult.IsError">
+            <summary>True when the tool failed (the message is in the text content, so the AI can correct itself).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.McpToolResult.Summary">
+            <summary>One line for activity logs (<see cref="P:ScumStudio.Mcp.Protocol.McpToolCalled.Summary"/>); default: the first line of the text.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.WithSummary(System.String)">
+            <summary>Sets <see cref="P:ScumStudio.Mcp.Protocol.McpToolResult.Summary"/> and returns this result.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.Text(System.String)">
+            <summary>A text result.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.Json(System.Object)">
+            <summary>A JSON result: structured content plus its indented text.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.Error(System.String)">
+            <summary>An error result (the tool ran but could not do what was asked).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.AddText(System.String)">
+            <summary>Appends a text block.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.AddImage(System.Byte[],System.String)">
+            <summary>Appends an image block (base64).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.McpToolResult.ToJson">
+            <summary>The <c>tools/call</c> result object.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.ToolArgumentException">
+            <summary>A tool argument is missing or invalid; reported to the AI as a tool error so it can retry.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolArgumentException.#ctor(System.String)">
+            <summary>Creates the exception.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolArgumentException.#ctor">
+            <summary>Creates the exception.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolArgumentException.#ctor(System.String,System.Exception)">
+            <summary>Creates the exception.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.ToolCall">
+            <summary>The arguments of one <c>tools/call</c>, with typed accessors that throw <see cref="T:ScumStudio.Mcp.Protocol.ToolArgumentException"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.#ctor(System.String,System.Text.Json.JsonElement)">
+            <summary>Creates the call.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Protocol.ToolCall.Name">
+            <summary>Tool name.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.Has(System.String)">
+            <summary>True when the argument is present and not null.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.RequireString(System.String)">
+            <summary>A required string.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetString(System.String)">
+            <summary>An optional string.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetInt(System.String,System.Int32)">
+            <summary>An optional integer.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetNumber(System.String)">
+            <summary>An optional number.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetBool(System.String,System.Boolean)">
+            <summary>An optional boolean.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetStrings(System.String)">
+            <summary>An optional list of strings (a single string is accepted as a one-item list).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetVector3(System.String)">
+            <summary>
+            An optional 3-vector: <c>[x, y, z]</c> or <c>{"x":…, "y":…, "z":…}</c> (rotators: <c>[pitch, yaw, roll]</c> or
+            <c>{"pitch":…, "yaw":…, "roll":…}</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolCall.GetElement(System.String)">
+            <summary>The raw argument (for lists of objects).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Protocol.ToolSchema">
+            <summary>Fluent builder of tool input schemas (JSON Schema draft 2020-12 subset used by MCP clients).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Object">
+            <summary>A new object schema.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.String(System.String,System.String,System.Boolean,System.Collections.Generic.IEnumerable{System.String})">
+            <summary>Adds a string property.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Integer(System.String,System.String,System.Boolean,System.Nullable{System.Int32},System.Nullable{System.Int32})">
+            <summary>Adds an integer property.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Number(System.String,System.String,System.Boolean)">
+            <summary>Adds a number property.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Boolean(System.String,System.String,System.Boolean)">
+            <summary>Adds a boolean property.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Strings(System.String,System.String,System.Boolean)">
+            <summary>Adds a list-of-strings property.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Vector(System.String,System.String,System.Boolean)">
+            <summary>Adds a 3-number property (<c>[x, y, z]</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Objects(System.String,System.String,ScumStudio.Mcp.Protocol.ToolSchema,System.Boolean)">
+            <summary>Adds a list-of-objects property with the given item schema.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Protocol.ToolSchema.Build">
+            <summary>The schema object.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Skill.StudioSkill">
+            <summary>
+            The Claude Code skill (<c>SKILL.md</c>, embedded) that teaches an AI how to work with this server: workflow, units,
+            verification with screenshots and the owner's rules. Installed per user so every Claude Code session knows it.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Skill.StudioSkill.Text">
+            <summary>The skill text.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Skill.StudioSkill.DefaultFolder">
+            <summary>Claude Code's per-user skill folder for this skill: <c>~/.claude/skills/scumstudio</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Skill.StudioSkill.Install(System.String)">
+            <summary>Writes <c>SKILL.md</c> into <paramref name="folder"/> (default <see cref="P:ScumStudio.Mcp.Skill.StudioSkill.DefaultFolder"/>) and returns its path.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.GroundProbe">
+            <summary>
+            Where things land on the island, for tools that build: the terrain height (landscape tiles read on demand), the tops
+            of the objects already standing there (so a crate lands on a table, a wall piece on the one below, a building on a
+            building), the bounds of a mesh, and how deep the game itself plants a mesh into the ground (learned from the
+            game's own foliage instances of that mesh nearby, so a planted forest looks like the game's).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.#ctor(ScumStudio.Assets.Catalog.AssetCatalog,ScumStudio.Level.World.WorldIndex,System.Func{System.String,ScumStudio.Level.Model.LevelDocument})">
+            <summary>Creates a probe over <paramref name="world"/> (with tile bounds) reading levels through <paramref name="level"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.LevelsAt(System.Single,System.Single)">
+            <summary>Map sublevels (POI, TV base, abandoned city, misc, landscape tile) whose tile bounds contain the point, smallest first.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.TerrainHeight(System.Single,System.Single)">
+            <summary>Terrain height at the point (UE cm), or null over the sea / outside the island.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.SurfaceBelow(System.Single,System.Single,System.Single,System.Collections.Generic.IEnumerable{ScumStudio.Core.Geometry.BoundingBox})">
+            <summary>
+            The highest surface under the point no higher than <paramref name="fromZ"/>: the terrain or the top of an object
+            standing there (level actors, project additions passed in <paramref name="added"/>, objects placed earlier in this
+            batch). Null where there is neither.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.AddPlaced(ScumStudio.Core.Geometry.BoundingBox)">
+            <summary>Remembers an object placed by the current tool call (later ones can stand on it).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.ClearPlaced">
+            <summary>Forgets the objects placed by the previous tool call.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.MeshBounds(System.String)">
+            <summary>Local bounds (UE cm) of a static or skeletal mesh, or null when it cannot be read.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.WorldBounds(System.String,ScumStudio.Core.Mathematics.FTransform)">
+            <summary>World bounds of <paramref name="mesh"/> placed at <paramref name="world"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.GroundProbe.PlantOffset(System.String,System.Single,System.Single)">
+            <summary>
+            How high above the terrain the game puts this mesh's pivot per unit of scale (negative = planted into the ground),
+            measured on its own instances in the landscape tiles around the point; null when the game has none nearby.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.HeadlessStudioHost">
+            <summary>
+            <see cref="T:ScumStudio.Mcp.Studio.IStudioHost"/> without a UI, for <c>scumstudio mcp</c>: opens game files (the AES key comes only from the
+            <c>SCUMSTUDIO_AES_KEY</c> environment variable of the MCP client's configuration), a project, applies journal edits and
+            exports. Not thread-safe; the MCP server runs one tool at a time.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Studio.HeadlessStudioHost.SourceVariable">
+            <summary>Environment variable with the default game source (Paks folder or extracted folder).</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Studio.HeadlessStudioHost.ServerSourceVariable">
+            <summary>Environment variable with the server Paks folder (server pak export).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.#ctor(Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates the host (nothing open yet).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.HeadlessStudioHost.Kind">
+            <inheritdoc />
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.HeadlessStudioHost.Catalog">
+            <inheritdoc />
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.HeadlessStudioHost.World">
+            <inheritdoc />
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.HeadlessStudioHost.Project">
+            <inheritdoc />
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.HeadlessStudioHost.ServerSource">
+            <summary>Server source for exports (Paks folder or extracted server cook), or null.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.HeadlessStudioHost.Ui">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.OpenSourceAsync(System.String,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.CreateProjectAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.OpenProjectAsync(System.String,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.Apply(ScumStudio.Level.Editing.EditOp)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.Undo">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.Redo">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.ExportAsync(ScumStudio.Level.Export.ExportOptions,System.Boolean,System.Threading.CancellationToken)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.ReportActivity(System.String,System.String,System.Boolean)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.HeadlessStudioHost.IsFolderOf(ScumStudio.Level.Projects.Project,System.String)">
+            <summary>True when <paramref name="path"/> is <paramref name="project"/>'s folder: opening it again would clash with its own lock.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.IStudioHost">
+            <summary>
+            What the MCP tools drive: the game files, the open project and its journal, and — in the desktop app — the live UI.
+            Implemented by the app (edits show up immediately in the open pages) and by the headless CLI host.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.IStudioHost.Kind">
+            <summary><c>app</c> or <c>cli</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.IStudioHost.Catalog">
+            <summary>The connected game files (client cook), or null.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.IStudioHost.World">
+            <summary>The world index of <see cref="P:ScumStudio.Mcp.Studio.IStudioHost.Catalog"/> (The_Island's sublevels), or null.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.IStudioHost.Project">
+            <summary>The open project, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.OpenSourceAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Opens game files: a Paks folder (with the stored/configured key), a single .pak or an extracted folder; null = the configured game Paks folder.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.CreateProjectAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <summary>Creates <c>&lt;parentFolder&gt;/&lt;name&gt;.ssproj</c> and opens it.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.OpenProjectAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Opens a project folder.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.Apply(ScumStudio.Level.Editing.EditOp)">
+            <summary>Applies an edit to the open project's journal (the app refreshes its pages).</summary>
+            <exception cref="T:System.InvalidOperationException">No project, or the edit is not valid now.</exception>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.Undo">
+            <summary>Undoes the last edit; null when there is none.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.Redo">
+            <summary>Redoes the last undone edit; null when there is none.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.ExportAsync(ScumStudio.Level.Export.ExportOptions,System.Boolean,System.Threading.CancellationToken)">
+            <summary>Exports the project (client pak, plus the server pak when asked and a server source is known).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.IStudioHost.Ui">
+            <summary>Live UI of the desktop app, or null for headless hosts.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioHost.ReportActivity(System.String,System.String,System.Boolean)">
+            <summary>Reports what an AI tool just did (app: log + toast).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.StudioUiState">
+            <summary>State of the app's UI for <c>get_status</c>.</summary>
+            <param name="Page">Current page key.</param>
+            <param name="LoadedLevels">Level packages shown in the map viewport.</param>
+            <param name="SelectedActor">Selected actor, or null.</param>
+            <param name="CameraLocation">Camera location (UE cm), or null without a viewport.</param>
+            <param name="CameraYaw">Camera yaw (UE degrees).</param>
+            <param name="CameraPitch">Camera pitch (degrees).</param>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioUiState.#ctor(System.String,System.Collections.Generic.IReadOnlyList{System.String},ScumStudio.Level.Editing.ActorRef,System.Nullable{ScumStudio.Core.Mathematics.FVector},System.Single,System.Single)">
+            <summary>State of the app's UI for <c>get_status</c>.</summary>
+            <param name="Page">Current page key.</param>
+            <param name="LoadedLevels">Level packages shown in the map viewport.</param>
+            <param name="SelectedActor">Selected actor, or null.</param>
+            <param name="CameraLocation">Camera location (UE cm), or null without a viewport.</param>
+            <param name="CameraYaw">Camera yaw (UE degrees).</param>
+            <param name="CameraPitch">Camera pitch (degrees).</param>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioUiState.Page">
+            <summary>Current page key.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioUiState.LoadedLevels">
+            <summary>Level packages shown in the map viewport.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioUiState.SelectedActor">
+            <summary>Selected actor, or null.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioUiState.CameraLocation">
+            <summary>Camera location (UE cm), or null without a viewport.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioUiState.CameraYaw">
+            <summary>Camera yaw (UE degrees).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioUiState.CameraPitch">
+            <summary>Camera pitch (degrees).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.IStudioUi">
+            <summary>The desktop app's UI actions available to the AI.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.GetStateAsync(System.Threading.CancellationToken)">
+            <summary>Current UI state.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.NavigateAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Shows a page (map, vehicles, weapons, assets, projects, settings).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.ShowLevelsAsync(System.Collections.Generic.IReadOnlyList{System.String},System.Int32,System.Threading.CancellationToken)">
+            <summary>Loads level packages into the map viewport (landscapeStep: 1 = full terrain detail, 4 = coarse).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.SelectActorAsync(ScumStudio.Level.Editing.ActorRef,System.Boolean,System.Threading.CancellationToken)">
+            <summary>Selects an actor in the map (must be loaded) and optionally frames the camera on it.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.SetCameraAsync(System.Nullable{ScumStudio.Core.Mathematics.FVector},System.Nullable{ScumStudio.Core.Mathematics.FVector},System.Nullable{System.Single},System.Nullable{System.Single},System.Boolean,System.Threading.CancellationToken)">
+            <summary>Moves the viewport camera: location and/or look-at point (UE cm), or yaw/pitch; "all" frames the scene.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.CaptureViewportAsync(System.Threading.CancellationToken)">
+            <summary>PNG of the 3D viewport (null when no scene is shown / no OpenGL).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.CaptureWindowAsync(System.Threading.CancellationToken)">
+            <summary>PNG of the whole window (the 3D viewport may appear empty in it; use <see cref="M:ScumStudio.Mcp.Studio.IStudioUi.CaptureViewportAsync(System.Threading.CancellationToken)"/> for that).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.IStudioUi.ShowItemAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Selects an asset on the Vehicles or Weapons page (navigates there).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.StudioTools">
+            <summary>
+            Building tools for an AI: browse the game's objects by category, ask what is at a point, place many objects at once
+            so they rest on the ground or on what stands there (nothing floats, a crate lands on the table, a wall piece on the
+            one below), and plant forests the way the game does (its own sinking into the ground, random turn and size). Every
+            call is one journal step: one undo removes all of it.
+            </summary>
+            <summary>
+            The ScumStudio MCP tool set: status, game files, projects (journal, undo/redo, export), map levels and actors
+            (list, inspect, delete, restore, move, duplicate, add meshes, copy between levels, delete-all-of-kind), vehicles and
+            weapons (values, clone, remove clone), asset search and — in the desktop app — UI control (navigate, show levels,
+            select, camera, screenshots). Every change goes through the project journal, so the user can undo anything the AI did.
+            </summary>
+            <content>Vehicles/weapons tools and asset search.</content>
+            <content>Map tools: levels, actors and their edits.</content>
+            <content>Desktop app UI tools.</content>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.PlaceZ(ScumStudio.Mcp.Studio.GroundProbe,System.String,System.Single,System.Single,System.Nullable{System.Single},System.String,ScumStudio.Core.Mathematics.FRotator,System.Single,System.Collections.Generic.IReadOnlyList{ScumStudio.Core.Geometry.BoundingBox},System.String)">
+            <summary>
+            The Z where an object's base rests: on the terrain or the highest object top below (<paramref name="snap"/>), with
+            the game's own planting depth for meshes it scatters itself, else the mesh's lowest point on the surface.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.NewActor(System.Text.Json.JsonElement,System.String,ScumStudio.Level.Model.LevelDocument,ScumStudio.Level.Editing.EditState,System.Collections.Generic.HashSet{ScumStudio.Level.Editing.ActorRef},System.Threading.CancellationToken)">
+            <summary>The add operation of one place_objects entry and the mesh that decides its footprint (null for copied actors).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.PlacedInstance(System.String,System.Threading.CancellationToken)">
+            <summary>An actor of the Blueprint class somewhere on the island (header scan of the sublevels; remembered).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.ResolveObject(ScumStudio.Assets.Catalog.AssetCatalog,System.String)">
+            <summary>Resolves an object path, package path or bare name to (object path, catalogue class).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.ObjectCounts">
+            <summary>Objects (meshes and Blueprints) per category id, sub-categories included.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.NewName(ScumStudio.Level.Model.LevelDocument,System.String,ScumStudio.Level.Editing.EditState,System.Collections.Generic.HashSet{ScumStudio.Level.Editing.ActorRef})">
+            <summary>A name free in the level, the project and this batch.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.Probe">
+            <summary>The probe for the open game files (built once: the world index with tile bounds).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.AddedBoxes(ScumStudio.Mcp.Studio.GroundProbe)">
+            <summary>Boxes of the static meshes the project already added (so new objects stand on them too).</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Studio.StudioTools.Instructions">
+            <summary>Instructions sent to the AI in the <c>initialize</c> result.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.#ctor(ScumStudio.Mcp.Studio.IStudioHost,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates the tool set over <paramref name="host"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.CreateServer(ScumStudio.Mcp.Studio.IStudioHost,Microsoft.Extensions.Logging.ILogger,System.Collections.Generic.IEnumerable{ScumStudio.Mcp.Protocol.McpTool})">
+            <summary>A ready MCP server with every tool of <paramref name="host"/> (plus <paramref name="extraTools"/>).</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.CreateTools(System.Collections.Generic.IEnumerable{ScumStudio.Mcp.Protocol.McpTool})">
+            <summary>Every tool, in a stable order.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.DeleteActors(ScumStudio.Mcp.Protocol.ToolCall,System.Threading.CancellationToken)">
+            <summary>
+            <c>delete_actors</c>: the named actors and, unless <c>companions</c> is false, what belongs to them (owner, 2026-10-12:
+            "When I delete it, EVERYTHING of it must be deleted"), as one edit so one undo brings it all back.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.CompanionLevelsAsync(ScumStudio.Level.Model.LevelDocument,System.Threading.CancellationToken)">
+            <summary>
+            The levels searched for what belongs to actors of <paramref name="document"/>: it, plus the other levels of its cell the
+            app shows now (a fire's light can stand in the cell's other sublevel); the headless host shows none.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Studio.StudioTools.CompanionPlan">
+            <summary>The one edit for a delete and what belongs to it, and the lists the result shows.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.CompanionPlan.#ctor(ScumStudio.Level.Editing.EditOp,System.Collections.Generic.List{System.Object},System.Collections.Generic.List{System.Object},System.Collections.Generic.List{System.String})">
+            <summary>The one edit for a delete and what belongs to it, and the lists the result shows.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.PlanCompanions(System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Model.LevelDocument},System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Editing.DeleteSeed},System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Editing.EditOp},ScumStudio.Level.Editing.EditState,System.String,System.Boolean,System.Func{System.String,System.Nullable{ScumStudio.Core.Geometry.BoundingBox}},System.Threading.CancellationToken)">
+            <summary>
+            <see cref="M:ScumStudio.Level.Editing.Companions.Find(System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Model.LevelDocument},System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Editing.DeleteSeed},ScumStudio.Level.Editing.EditState,System.Func{System.String,System.Nullable{ScumStudio.Core.Geometry.BoundingBox}},ScumStudio.Level.Editing.CompanionOptions,System.Threading.CancellationToken)"/> over <paramref name="levels"/>, made one edit (one undo) by
+            <see cref="M:ScumStudio.Level.Editing.EditOpFactory.DeleteWithCompanions(System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Model.LevelDocument},System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Editing.EditOp},System.Collections.Generic.IReadOnlyList{ScumStudio.Level.Editing.Companion},ScumStudio.Level.Editing.EditState,System.String)"/>, the app's rule: what is locked, or on with no kept object nearer,
+            goes; stored child actors leave with their parent in the export and are not journaled on their own. The rest, and
+            what must stay because something kept hangs on it, is listed as kept.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.ApplyWithCompanions(ScumStudio.Level.Editing.EditState,ScumStudio.Mcp.Studio.StudioTools.CompanionPlan,System.Object,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>Journals the plan's edit (one undo) and reports what went and what stayed.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.CompanionMeshBounds(System.String)">
+            <summary>Local bounds of a mesh from the open game files (cached per source), or null: the finder then uses a 2 m cube.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.VolumeBounds(ScumStudio.Level.Model.ActorRecord)">
+            <summary>World box of a volume from its root's shape or brush bounds (<see cref="P:ScumStudio.Level.Model.ComponentRecord.LocalBounds"/>), or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Studio.StudioTools.WithEdits(ScumStudio.Level.Editing.EditOp,ScumStudio.Level.Editing.ActorRef,ScumStudio.Level.Editing.ActorEdits)">
+            <summary>A copy and the edits it carries from its source (bend, parts, spawn points, loot…; see <see cref="T:ScumStudio.Level.Editing.ActorEdits"/>) as one step.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Studio.StudioTools.Pages">
+            <summary>Pages of the app.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpHttpBridge">
+            <summary>
+            Bridges an MCP client that only speaks stdio (e.g. Claude Desktop's <c>command</c> servers) to the running
+            ScumStudio app's Streamable HTTP endpoint: each stdin line is POSTed, JSON (or SSE) replies are written to stdout, the
+            <c>Mcp-Session-Id</c> and protocol version are carried along. When the app is not reachable, requests get a JSON-RPC
+            error explaining how to enable it, so the client never hangs.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpBridge.#ctor(System.Uri,System.String,System.Net.Http.HttpMessageHandler,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates the bridge.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpBridge.RunAsync(System.IO.Stream,System.IO.Stream,System.Threading.CancellationToken)">
+            <summary>Forwards messages until stdin ends.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpBridge.ForwardAsync(System.String,System.Func{System.String,System.Threading.Tasks.Task},System.Threading.CancellationToken)">
+            <summary>Forwards one message and writes the replies through <paramref name="write"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpBridge.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpHttpServerOptions">
+            <summary>Settings of <see cref="T:ScumStudio.Mcp.Transports.McpHttpServer"/>.</summary>
+        </member>
+        <member name="F:ScumStudio.Mcp.Transports.McpHttpServerOptions.DefaultPort">
+            <summary>Default port of the ScumStudio app's MCP endpoint.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServerOptions.Port">
+            <summary>TCP port on 127.0.0.1 (0 = any free port; see <see cref="P:ScumStudio.Mcp.Transports.McpHttpServer.Port"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServerOptions.Path">
+            <summary>Endpoint path.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServerOptions.Token">
+            <summary>Bearer token every request must carry (<c>Authorization: Bearer …</c>); null disables the check.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServerOptions.MaxBodyBytes">
+            <summary>Largest accepted request body.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServerOptions.NewToken">
+            <summary>Creates a random token (URL-safe, 32 bytes of entropy).</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpHttpServer">
+            <summary>
+            MCP Streamable HTTP transport on the loopback interface only, implemented on a plain <see cref="T:System.Net.Sockets.TcpListener"/> (no
+            http.sys URL reservation, no ASP.NET Core): <c>POST /mcp</c> with one JSON-RPC message (or a batch) answers
+            <c>application/json</c> (or <c>202 Accepted</c> for notifications); <c>GET</c> answers 405 (no server-initiated
+            stream); <c>DELETE</c> ends the session. Sessions are assigned on <c>initialize</c> (<c>Mcp-Session-Id</c>); requests
+            without a session id use a shared session, unknown ids get 404. Security: binds 127.0.0.1, checks the Host and
+            Origin headers against localhost (DNS-rebinding protection) and, when configured, a bearer token.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServer.#ctor(ScumStudio.Mcp.Protocol.McpServer,ScumStudio.Mcp.Transports.McpHttpServerOptions,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates the transport (call <see cref="M:ScumStudio.Mcp.Transports.McpHttpServer.Start"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServer.Port">
+            <summary>The bound port (after <see cref="M:ScumStudio.Mcp.Transports.McpHttpServer.Start"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServer.Url">
+            <summary>Endpoint URL, e.g. <c>http://127.0.0.1:47130/mcp</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServer.IsRunning">
+            <summary>True while listening.</summary>
+        </member>
+        <member name="P:ScumStudio.Mcp.Transports.McpHttpServer.Sessions">
+            <summary>Open sessions.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServer.Start">
+            <summary>Starts listening on 127.0.0.1.</summary>
+            <exception cref="T:System.Net.Sockets.SocketException">The port is in use.</exception>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServer.StopAsync">
+            <summary>Stops listening and closes connections.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServer.DisposeAsync">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpHttpServer.HttpReadBuffer">
+            <summary>Buffered reader over the connection stream.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServer.HttpReadBuffer.#ctor(System.IO.Stream)">
+            <summary>Buffered reader over the connection stream.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpHttpServer.HttpRequest">
+            <summary>A parsed HTTP/1.1 request.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpHttpServer.HttpResponse">
+            <summary>An HTTP response.</summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpHttpServer.HttpResponse.#ctor(System.Int32,System.String)">
+            <summary>An HTTP response.</summary>
+        </member>
+        <member name="T:ScumStudio.Mcp.Transports.McpStdioTransport">
+            <summary>
+            MCP stdio transport: newline-delimited JSON-RPC messages on standard input, responses on standard output (UTF-8,
+            no BOM, one message per line). Everything else (logs) must go to standard error. Messages are handled concurrently so
+            <c>ping</c> and cancellation are answered while a tool runs; the server itself runs tools one at a time.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Mcp.Transports.McpStdioTransport.RunAsync(ScumStudio.Mcp.Protocol.McpServer,System.IO.Stream,System.IO.Stream,Microsoft.Extensions.Logging.ILogger,System.Threading.CancellationToken)">
+            <summary>Serves <paramref name="server"/> until the input ends or <paramref name="cancellationToken"/> fires.</summary>
+        </member>
+    </members>
+</doc>

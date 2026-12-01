@@ -1,0 +1,256 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>scumstudio</name>
+    </assembly>
+    <members>
+        <member name="T:ScumStudio.Cli.CliHost">
+            <summary>
+            Process-wide services shared by all command modules.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Cli.CliHost.LogLevelVariable">
+            <summary>
+            Environment variable that sets the minimum log level
+            (Trace, Debug, Information, Warning, Error, Critical, None). Default: Information.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Cli.CliHost.LoggerFactory">
+            <summary>Logger factory writing to standard error. Standard output is reserved for command results.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.CliHost.CreateLogger``1">
+            <summary>Creates a logger for <typeparamref name="T"/>.</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.AssetCommands">
+            <summary>
+            <c>scumstudio asset ls|info|mesh-export|tex-export</c>: browse and export cooked assets through CUE4Parse
+            (ScumStudio.Assets). <c>&lt;source&gt;</c> is a Paks folder, a single <c>.pak</c>, or a folder of loose extracted files
+            (<c>SCUM/Content/...</c> layout; the folder may be the project root, its parent, or <c>Content</c> itself).
+            Encrypted stock paks need <c>--aes</c> or the <c>SCUMSTUDIO_AES_KEY</c> environment variable; the key is never printed.
+            </summary>
+            <summary>
+            <c>scumstudio asset landscape-layers &lt;source&gt; &lt;tile&gt;...</c>: decodes the paint layers of landscape tiles
+            (<see cref="T:ScumStudio.Assets.Landscape.LandscapeLayerReader"/>) and prints a per-component table (layer coverage, blend flag, grass types) plus the
+            layer area shares over all components; <c>--png</c> writes every layer's weights as 8-bit greyscale images.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.AssetCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.AssetCommands.OpenCatalog(System.String,System.String,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Opens the catalog with the key from --aes or the environment (validated first, never echoed).</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.AssetCommands.ResolveLandscapeTiles(ScumStudio.Assets.Catalog.AssetCatalog,System.Collections.Generic.IEnumerable{System.String},Microsoft.Extensions.Logging.ILogger)">
+            <summary>Package paths of the named landscape tiles (cells expand to their landscape tiles); null after logging an error.</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.ItemCommands">
+            <summary>
+            <c>scumstudio item list|stats|set|clone</c>: the Vehicles/Weapons modules from the command line. <c>list</c> and
+            <c>stats</c> read the game files; <c>set</c> and <c>clone</c> record journal operations in a project (exported by
+            <c>project export</c> together with the map edits).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.ItemCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.ItemCommands.Resolve(ScumStudio.Assets.Catalog.AssetCatalog,System.String)">
+            <summary>A package path from a path or an asset name (searched among the moddable assets and their entity setups).</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.LevelCommands">
+            <summary>
+            <c>scumstudio level list|dump</c>: The_Island's sublevels (<see cref="T:ScumStudio.Level.World.WorldIndex"/>) and one sublevel's actor graph
+            (<see cref="T:ScumStudio.Level.Model.LevelDocument"/>). <c>&lt;source&gt;</c> is a Paks folder, a single <c>.pak</c> or a loose folder
+            (<c>SCUM/Content/...</c>). Encrypted stock paks need <c>--aes</c> or the <c>SCUMSTUDIO_AES_KEY</c> environment variable;
+            the key is never printed.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.LevelCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.ProjectCommands">
+            <summary>
+            <c>scumstudio project new|status|history|undo|redo|apply</c>: create a project folder and inspect or move its edit
+            journal from the command line.
+            </summary>
+            <summary><c>scumstudio project export</c>: rewrite the edited levels and pack the mod paks.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.ProjectCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.LevelCliSupport">
+            <summary>Shared plumbing for the level and project commands.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.LevelCliSupport.OpenCatalog(System.String,System.String,Microsoft.Extensions.Logging.ILogger,System.Func{System.String,System.Boolean})">
+            <summary>
+            Opens the catalog with the key from --aes or the environment (validated first, never echoed), reading only the paks
+            <paramref name="pakFileFilter"/> keeps when one is given.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.McpCommands">
+            <summary>
+            <c>scumstudio mcp</c>: Model Context Protocol server on stdio so AI assistants (Claude Desktop, Claude Code, other MCP
+            clients) can drive ScumStudio headless — or, with <c>--connect</c>, a bridge to the running app's HTTP endpoint so the
+            AI controls the live window. Standard output carries only MCP messages; logs go to standard error.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Cli.Commands.McpCommands.TokenVariable">
+            <summary>Environment variable with the app's MCP bearer token (bridge mode).</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.McpCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.McpCommands.ToolsMarkdown">
+            <summary>Markdown table of every tool (headless + app-only), for docs/MCP.md.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.McpCommands.RenderLevelsTool(ScumStudio.Mcp.Studio.HeadlessStudioHost,Microsoft.Extensions.Logging.ILogger)">
+            <summary>
+            <c>render_levels</c> (CLI only): renders levels off-screen with the project's deletions and moves applied and returns
+            the PNG, so a headless AI can look at the map.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.McpCommands.TrimmedBounds(System.Collections.Generic.IReadOnlyList{System.Numerics.Vector3})">
+            <summary>Bounds of the 5th..95th percentile of <paramref name="points"/> per axis, or null for fewer than 10 points.</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.McpCommands.ListingHost">
+            <summary>A host that exposes a UI so <see cref="M:ScumStudio.Cli.Commands.McpCommands.ToolsMarkdown"/> also lists the app-only tools.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.McpCommands.ListingHost.#ctor(ScumStudio.Mcp.Studio.HeadlessStudioHost)">
+            <summary>A host that exposes a UI so <see cref="M:ScumStudio.Cli.Commands.McpCommands.ToolsMarkdown"/> also lists the app-only tools.</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.ModShareCommands">
+            <summary>
+            <c>scumstudio modshare ...</c>: the owner's moderator key for the mod gallery (see <see cref="T:ScumStudio.Core.Sharing.ModeratorKey"/>).
+            <list type="bullet">
+            <item><c>modshare keygen [--out &lt;folder&gt;] [--force]</c> - writes a new <c>moderator.key</c> and prints its public key for the Worker.</item>
+            <item><c>modshare pubkey [--key &lt;file&gt;]</c> - prints the public key of an existing key file.</item>
+            </list>
+            The private key is never printed.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.ModShareCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.PakCommands">
+            <summary>
+            <c>scumstudio pak info|list|unpack|pack</c>: inspect, extract and build .pak files.
+            Every subcommand accepts <c>--aes &lt;hex&gt;</c> (or the <c>SCUMSTUDIO_AES_KEY</c> environment variable) for encrypted
+            stock paks; the key is never printed or logged.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.PakCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.PakCommands.OpenPak(System.IO.FileInfo,System.CommandLine.Invocation.InvocationContext,System.CommandLine.Option{System.String},Microsoft.Extensions.Logging.ILogger)">
+            <summary>Opens a single pak with the key from --aes or the environment (never echoed).</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.PkgCommands">
+            <summary>
+            <c>scumstudio pkg ...</c>: inspect cooked packages with the in-house reader/writer (ScumStudio.Formats).
+            <list type="bullet">
+            <item><c>pkg info &lt;path&gt;</c> - header dump (like <c>ue4pkg.py</c>).</item>
+            <item><c>pkg props &lt;path&gt; [--export N] [--json]</c> - tagged properties per export (like <c>dumpprops.py</c>).</item>
+            <item><c>pkg verify-roundtrip &lt;path|dir&gt; [--recursive]</c> - byte-exact rebuild check (like <c>ue4write.py</c>).</item>
+            </list>
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.PkgCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.AssetRegCommands">
+            <summary>
+            <c>scumstudio assetreg ...</c>: read the cooked <c>AssetRegistry.bin</c> (port of <c>assetreg.py</c>).
+            <list type="bullet">
+            <item><c>assetreg list &lt;AssetRegistry.bin&gt; [--filter text] [--tags]</c></item>
+            <item><c>assetreg verify &lt;AssetRegistry.bin&gt;</c> - byte-identical round trip and name hash check.</item>
+            </list>
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.AssetRegCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.RenderCommands">
+            <summary>
+            <c>scumstudio render mesh|obj|test-scene</c>: offscreen OpenGL 4.3 renders to PNG (ScumStudio.Rendering).
+            Needs a GL 4.3 capable driver and a display (on Linux servers run under <c>xvfb-run</c>).
+            </summary>
+            <summary>
+            <c>scumstudio render level</c>: prepares whole cooked sublevels with <see cref="T:ScumStudio.Viewport.LevelScenePreparer"/> (static meshes,
+            Blueprint component meshes, ISM/HISM instances, terrain of landscape tiles), uploads them offscreen and renders one
+            frame to PNG. This is the command-line twin of the desktop viewport.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Cli.Commands.RenderCommands.NoGlExitCode">
+            <summary>Exit code when no OpenGL 4.3 context can be created.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.Build">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.RenderTestScene(ScumStudio.Rendering.Context.OffscreenGlContext,System.Int32,System.Int32,System.Int32,System.Int32,System.Single,System.Single,System.Boolean,System.Boolean)">
+            <summary>Renders the cube grid (pick at the centre, highlight, render, read back) and disposes the context.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.ParseSize(System.String)">
+            <summary>Parses <c>WIDTHxHEIGHT</c> (e.g. <c>1280x720</c>).</summary>
+        </member>
+        <member name="F:ScumStudio.Cli.Commands.RenderCommands.DriverProblemsExitCode">
+            <summary>Exit code of <c>render level --gl-debug</c> when the driver reported an error, undefined behaviour or a portability problem.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.RenderPreparedScene(ScumStudio.Rendering.Context.OffscreenGlContext,ScumStudio.Viewport.PreparedLevelScene,System.Int32,System.Int32,System.Single,System.Single,System.Nullable{System.Single},System.Boolean,System.Nullable{System.Numerics.Vector3},System.Single,System.Int32,ScumStudio.Rendering.RenderSettings,ScumStudio.Viewport.PreparedLevelScene,System.Single,System.Int32,System.Boolean,System.Boolean,System.String,System.Single,ScumStudio.Viewport.TerrainDetailSettings,System.Boolean,System.Collections.Generic.IReadOnlyList{System.ValueTuple{System.Numerics.Vector3,System.Single,System.String}})">
+            <summary>
+            Uploads the prepared scene, frames the camera on it and renders one frame (plus <paramref name="extraFrames"/> timed
+            frames with the camera orbiting 0.5° per frame) into a target of <paramref name="samples"/> samples a pixel; disposes
+            the context. <paramref name="backdropDistance"/> (cm, 0 = none) caps how far the backdrop's objects (the far models)
+            are drawn. With <paramref name="driverMessages"/> every message of the driver's debug output goes into the report
+            and <c>DriverProblems</c> counts the errors, undefined behaviour and portability problems among them.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.Census(ScumStudio.Viewport.PreparedLevelScene)">
+            <summary>
+            Where the triangles are: placements with a game cull distance (foliage, HISM) and without (drawn as far as the levels
+            reach), their finest and coarsest LOD triangle sums, and the ten meshes that weigh most (LOD 0 triangles x placements).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.SectorSize(ScumStudio.Level.World.WorldIndex)">
+            <summary>The size of a map cell (cm): the median extent of the cells' landscape tiles (needs <see cref="M:ScumStudio.Level.World.WorldIndex.WithTileInfo(ScumStudio.Assets.Catalog.AssetCatalog,Microsoft.Extensions.Logging.ILogger,System.IProgress{System.Int32},System.Threading.CancellationToken)"/>); 0 when unknown.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.RenderCommands.TryParseUePoint(System.String,System.Numerics.Vector3@)">
+            <summary>Parses <c>X,Y,Z</c> (invariant culture, centimetres).</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Commands.VersionCommand">
+            <summary><c>scumstudio version</c>: prints the tool version and runtime information.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Commands.VersionCommand.Build">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Cli.ICommandModule">
+            <summary>
+            A self-registering CLI command. Every non-abstract class in the scumstudio assembly that implements
+            this interface and has a parameterless constructor is discovered by reflection at startup and its
+            <see cref="M:ScumStudio.Cli.ICommandModule.Build"/> result is added to the root command. To add a command, drop a new class into
+            <c>Commands/</c>; there is no central registration file.
+            </summary>
+            <remarks>
+            Command names must be unique (kebab-case, e.g. <c>list-levels</c>); duplicates fail at startup.
+            Handlers should return a non-zero exit code on failure, log through <see cref="P:ScumStudio.Cli.CliHost.LoggerFactory"/>,
+            and never print AES key material.
+            </remarks>
+        </member>
+        <member name="M:ScumStudio.Cli.ICommandModule.Build">
+            <summary>Creates the command (with its options, arguments and handler).</summary>
+        </member>
+        <member name="T:ScumStudio.Cli.Program">
+            <summary>Entry point of the <c>scumstudio</c> command line tool.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Program.Main(System.String[])">
+            <summary>Builds the root command from all discovered <see cref="T:ScumStudio.Cli.ICommandModule"/>s and runs it.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Program.BuildRootCommand(System.Reflection.Assembly)">
+            <summary>Creates the root command containing every command module found in <paramref name="assembly"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Cli.Program.DiscoverModules(System.Reflection.Assembly)">
+            <summary>
+            Finds and instantiates all concrete <see cref="T:ScumStudio.Cli.ICommandModule"/> types with a parameterless
+            constructor (public or not), ordered by type name for a stable help listing.
+            </summary>
+        </member>
+    </members>
+</doc>

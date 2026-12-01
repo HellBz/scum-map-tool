@@ -1,0 +1,2222 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>ScumStudio.Formats</name>
+    </assembly>
+    <members>
+        <member name="T:ScumStudio.Formats.AssetRegistry.AssetRegistryFile">
+            <summary>
+            Cooked UE 4.27 <c>AssetRegistry.bin</c> (FAssetRegistryVersion 8 = FixedTags), port of <c>tools/assetreg.py</c>
+            class <c>Registry</c>. The name batch, fixed tag store and asset list are decoded; the dependency and package
+            data sections after the asset list are kept verbatim, so an unmodified file saves byte-identical.
+            </summary>
+            <remarks>
+            Layout: FGuid version guid, int32 version; name batch (u32 Num, u32 NumStringBytes, u64 HashAlgo, u64 Hash[Num]
+            = CityHash64 of the lower-cased name, u16 big-endian headers (bit 15 = UTF-16, 15-bit length), string bytes);
+            fixed tag store (0x12345679, 11 counts, texts, numberless names, names, numberless export paths, export paths,
+            ANSI/wide offsets and chars, numberless pairs, pairs, 0x87654321); int32 NumAssets + FAssetData records; tail.
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.StoreBeginMagic">
+            <summary>Tag store begin magic.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.StoreEndMagic">
+            <summary>Tag store end magic.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.ExpectedHashAlgorithm">
+            <summary>Expected name batch hash algorithm id.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.HashAlgorithm">
+            <summary>Hash algorithm id stored in the name batch.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Version">
+            <summary>FAssetRegistryVersion (int32 after the version guid).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Names">
+            <summary>Name batch strings.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.NameHashes">
+            <summary>Stored name hashes, aligned with <see cref="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Names"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.StoreCounts">
+            <summary>The 11 fixed tag store counts.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.AssetCount">
+            <summary>Number of asset records.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.TailLength">
+            <summary>Size of the verbatim tail (dependency and package data sections).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Load(System.String)">
+            <summary>Loads and parses a file.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.LoadAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Loads and parses a file asynchronously.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Parse(System.Byte[])">
+            <summary>Parses registry bytes (port of <c>Registry.__init__</c>).</summary>
+            <exception cref="T:System.FormatException">Unsupported or corrupt layout.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.ComputeNameHash(System.String,System.Boolean)">
+            <summary>
+            Hash stored for a name: CityHash64 of the lower-cased name (ASCII lower-casing, like UE's TChar::ToLower),
+            over Latin-1 bytes or UTF-16 bytes for wide names.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.FindNameHashMismatches">
+            <summary>Indices of names whose stored hash differs from <see cref="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.ComputeNameHash(System.String,System.Boolean)"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.GetOrAddName(System.String)">
+            <summary>Index of a name, appending it (with its hash) when missing (port of <c>name_id</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.GetValue(System.UInt32)">
+            <summary>Decodes a value id (port of <c>value_str</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.AddValue(ScumStudio.Formats.AssetRegistry.AssetRegistryValue)">
+            <summary>
+            Appends a value to the store and returns its id (port of <c>add_value</c>, plus wide strings and the numbered name
+            and export path kinds: a name's trailing <c>_N</c> is stored as its FName number, as the cooker does).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.GetAsset(System.Int32)">
+            <summary>The asset record at <paramref name="index"/> (port of <c>asset(i)</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Assets">
+            <summary>All asset records.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.GetAssetRawBytes(System.Int32)">
+            <summary>The raw serialized bytes of one asset record.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.GetTags(System.UInt64)">
+            <summary>Tags of a tag map handle (port of <c>tags(h)</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.GetTags(ScumStudio.Formats.AssetRegistry.AssetData)">
+            <summary>Tags of an asset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.AddAsset(ScumStudio.Formats.AssetRegistry.AssetData,System.String,System.String,System.String,System.String,System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,ScumStudio.Formats.AssetRegistry.AssetRegistryValue}})">
+            <summary>
+            Appends an asset record cloned from <paramref name="template"/> (its class, bundles, chunk ids and package
+            flags) with new names and the given tags (numberless keys), port of <c>add_asset</c>. A name ending in <c>_N</c>
+            is stored as its base plus the FName number (<c>BPC_Car_2</c> = (<c>BPC_Car</c>, 3)), as the cooker stores it.
+            </summary>
+            <returns>The new record.</returns>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.ReplaceAsset(ScumStudio.Formats.AssetRegistry.AssetData,ScumStudio.Formats.AssetRegistry.AssetData,System.String,System.String,System.String,System.String,System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,ScumStudio.Formats.AssetRegistry.AssetRegistryValue}})">
+            <summary>
+            Writes a record made like <see cref="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.AddAsset(ScumStudio.Formats.AssetRegistry.AssetData,System.String,System.String,System.String,System.String,System.Collections.Generic.IEnumerable{System.ValueTuple{System.String,ScumStudio.Formats.AssetRegistry.AssetRegistryValue}})"/> in place of <paramref name="existing"/> (same position, so other
+            records keep their index): a re-registered clone gets its template's current tags, not the ones of an older export.
+            </summary>
+            <exception cref="T:System.ArgumentException"><paramref name="existing"/> is not the record at its index any more.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.ImportAsset(ScumStudio.Formats.AssetRegistry.AssetRegistryFile,ScumStudio.Formats.AssetRegistry.AssetData)">
+            <summary>
+            Appends a copy of <paramref name="asset"/> of <paramref name="source"/> (another registry): its names (with their
+            numbers), every tag, its bundles, chunk ids and package flags, re-interned in this registry's names.
+            </summary>
+            <exception cref="T:System.NotSupportedException">The record has a tag of a kind that cannot be copied.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.CloneAsset(ScumStudio.Formats.AssetRegistry.AssetData,System.String)">
+            <summary>
+            Clones <paramref name="template"/> under a new package path: copies its tags, replacing every occurrence of the
+            template's package name / asset name in string values (ANSI strings, names and export paths).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Remove(System.Func{ScumStudio.Formats.AssetRegistry.AssetData,System.Boolean})">
+            <summary>Removes every asset matching <paramref name="predicate"/> (tag pairs stay, unreferenced). Returns the count.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.Save">
+            <summary>Serializes the registry (port of <c>save</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryFile.SaveAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Serializes and writes the registry.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind">
+            <summary>Value types of the fixed tag store (low 3 bits of a value id).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.AnsiString">
+            <summary>ANSI string (0).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.WideString">
+            <summary>Wide string (1).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.NumberlessName">
+            <summary>Name without number (2).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.Name">
+            <summary>Name with number (3).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.NumberlessExportPath">
+            <summary>Export path of numberless names (4).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.ExportPath">
+            <summary>Export path (5).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.LocalizedText">
+            <summary>Localized text (6), kept as the raw serialized FString.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.AssetRegistry.AssetRegistryValue">
+            <summary>A decoded tag value (port of the tuples returned by <c>assetreg.py Registry.value_str</c>).</summary>
+            <param name="Kind">Value type.</param>
+            <param name="Text">Display text (the string, name, or <c>Class'Package.Object'</c> for export paths).</param>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.#ctor(ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind,System.String)">
+            <summary>A decoded tag value (port of the tuples returned by <c>assetreg.py Registry.value_str</c>).</summary>
+            <param name="Kind">Value type.</param>
+            <param name="Text">Display text (the string, name, or <c>Class'Package.Object'</c> for export paths).</param>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Kind">
+            <summary>Value type.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Text">
+            <summary>Display text (the string, name, or <c>Class'Package.Object'</c> for export paths).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.NameNumber">
+            <summary>Name number (Name kind only; stored value, 0 = none; <see cref="P:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Text"/> ends in <c>_{NameNumber-1}</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.ExportPath">
+            <summary>(Class, Object, Package) for export path kinds.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.RawText">
+            <summary>Raw serialized text (int32 length + chars) for <see cref="F:ScumStudio.Formats.AssetRegistry.AssetRegistryValueKind.LocalizedText"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Ansi(System.String)">
+            <summary>Creates an ANSI string value.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.NumberlessName(System.String)">
+            <summary>Creates a numberless name value.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.NumberlessExport(System.String,System.String,System.String)">
+            <summary>Creates a numberless export path value.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Wide(System.String)">
+            <summary>Creates a wide string value.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Name(System.String)">
+            <summary>Creates a name value; a trailing <c>_N</c> is stored as the FName number (<see cref="M:ScumStudio.Formats.FNameRef.Split(System.String)"/>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.Export(System.String,System.String,System.String)">
+            <summary>Creates an export path value whose names may carry numbers.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.AnyName(System.String)">
+            <summary>A name value of the kind the cooker would store: numberless unless the name splits off a number.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.AnyExport(System.String,System.String,System.String)">
+            <summary>An export path value of the kind the cooker would store: numberless unless one of its names splits off a number.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetRegistryValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.AssetRegistry.AssetData">
+            <summary>One asset record (FAssetData) of the registry.</summary>
+            <param name="Index">Position in the asset list.</param>
+            <param name="ObjectPath">e.g. <c>/Game/Foo/Bar.Bar</c>.</param>
+            <param name="PackagePath">e.g. <c>/Game/Foo</c>.</param>
+            <param name="AssetClass">e.g. <c>SkeletalMesh</c>.</param>
+            <param name="PackageName">e.g. <c>/Game/Foo/Bar</c>.</param>
+            <param name="AssetName">e.g. <c>Bar</c>.</param>
+            <param name="TagMapHandle">Fixed tag map handle (bit 63 numberless keys, bits 32..47 pair count, low 32 first pair).</param>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.AssetData.#ctor(System.Int32,System.String,System.String,System.String,System.String,System.String,System.UInt64)">
+            <summary>One asset record (FAssetData) of the registry.</summary>
+            <param name="Index">Position in the asset list.</param>
+            <param name="ObjectPath">e.g. <c>/Game/Foo/Bar.Bar</c>.</param>
+            <param name="PackagePath">e.g. <c>/Game/Foo</c>.</param>
+            <param name="AssetClass">e.g. <c>SkeletalMesh</c>.</param>
+            <param name="PackageName">e.g. <c>/Game/Foo/Bar</c>.</param>
+            <param name="AssetName">e.g. <c>Bar</c>.</param>
+            <param name="TagMapHandle">Fixed tag map handle (bit 63 numberless keys, bits 32..47 pair count, low 32 first pair).</param>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.Index">
+            <summary>Position in the asset list.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.ObjectPath">
+            <summary>e.g. <c>/Game/Foo/Bar.Bar</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.PackagePath">
+            <summary>e.g. <c>/Game/Foo</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.AssetClass">
+            <summary>e.g. <c>SkeletalMesh</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.PackageName">
+            <summary>e.g. <c>/Game/Foo/Bar</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.AssetName">
+            <summary>e.g. <c>Bar</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.TagMapHandle">
+            <summary>Fixed tag map handle (bit 63 numberless keys, bits 32..47 pair count, low 32 first pair).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.TagCount">
+            <summary>Number of tag pairs referenced by the handle.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.AssetRegistry.AssetData.HasNumberlessKeys">
+            <summary>True when the handle refers to numberless key pairs.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.AssetRegistry.CityHash">
+            <summary>
+            Google CityHash64 v1.1.1 (the variant Unreal Engine 4.27 ships in <c>CityHash.cpp</c> and the Python
+            <c>cityhash</c> module used by <c>assetreg.py</c> implements; v1.1 differs for inputs over 64 bytes).
+            Used for AssetRegistry name batch hashes.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.AssetRegistry.CityHash.CityHash64(System.ReadOnlySpan{System.Byte})">
+            <summary>CityHash64 of a byte string.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.FGuid">
+            <summary>
+            Unreal FGuid: four little-endian uint32 values (16 bytes on disk). <see cref="M:ScumStudio.Formats.FGuid.ToString"/> returns the
+            32-char lower-case hex of the raw bytes, the representation used by <c>ue4pkg.py</c> (<c>R.guid()</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FGuid.#ctor(System.UInt32,System.UInt32,System.UInt32,System.UInt32)">
+            <summary>
+            Unreal FGuid: four little-endian uint32 values (16 bytes on disk). <see cref="M:ScumStudio.Formats.FGuid.ToString"/> returns the
+            32-char lower-case hex of the raw bytes, the representation used by <c>ue4pkg.py</c> (<c>R.guid()</c>).
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.FGuid.Zero">
+            <summary>The all-zero guid.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.FGuid.IsZero">
+            <summary>True when all components are zero.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FGuid.FromBytes(System.ReadOnlySpan{System.Byte})">
+            <summary>Reads a guid from 16 bytes.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FGuid.ParseHex(System.String)">
+            <summary>Parses the 32-char raw-byte hex form produced by <see cref="M:ScumStudio.Formats.FGuid.ToString"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FGuid.WriteTo(System.Span{System.Byte})">
+            <summary>Writes the 16 raw bytes.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FGuid.ToBytes">
+            <summary>Raw bytes as a new array.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FGuid.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.FNameRef">
+            <summary>
+            A serialized FName: index into the package name table plus instance number
+            (0 = no suffix; n &gt; 0 = displayed as <c>Base_{n-1}</c>).
+            </summary>
+            <param name="Index">Name table index.</param>
+            <param name="Number">Instance number (stored value, i.e. suffix + 1).</param>
+        </member>
+        <member name="M:ScumStudio.Formats.FNameRef.#ctor(System.Int32,System.Int32)">
+            <summary>
+            A serialized FName: index into the package name table plus instance number
+            (0 = no suffix; n &gt; 0 = displayed as <c>Base_{n-1}</c>).
+            </summary>
+            <param name="Index">Name table index.</param>
+            <param name="Number">Instance number (stored value, i.e. suffix + 1).</param>
+        </member>
+        <member name="P:ScumStudio.Formats.FNameRef.Index">
+            <summary>Name table index.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.FNameRef.Number">
+            <summary>Instance number (stored value, i.e. suffix + 1).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FNameRef.Format(System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>
+            Formats a name the way <c>ue4pkg.Pkg.nm</c> does: the base string, or <c>base_{Number-1}</c> when numbered.
+            Out-of-range indices yield <c>&lt;bad i&gt;</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.FNameRef.Resolve(System.Collections.Generic.IReadOnlyDictionary{System.String,System.Int32},System.String)">
+            <summary>
+            Resolves a display string to an FName reference against a name table (port of the <c>NI</c> helper in
+            <c>ue4write.py build_package</c>): an exact match wins; otherwise <c>Foo_3</c> maps to (<c>Foo</c>, 4)
+            when <c>Foo</c> exists and the suffix has no leading zero.
+            </summary>
+            <exception cref="T:System.Collections.Generic.KeyNotFoundException">The name is not in the table.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.FNameRef.Split(System.String)">
+            <summary>
+            <c>FName</c>'s split of a trailing number (UE 4.27 <c>ParseNumber</c>): "_" then up to 10 digits, not starting with 0
+            unless it is the only digit, below int.MaxValue; the stored number is that value + 1 (0 = no number). The cooker
+            stores <c>ConcreteBlock002_1</c> as ("ConcreteBlock002", 2): a writer that adds the whole text with number 0 makes a
+            different FName for the same object.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Formats.FormatsInfo">
+            <summary>Identification constants for the ScumStudio.Formats assembly.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.FormatsInfo.Name">
+            <summary>Assembly display name.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.IO.ByteReader">
+            <summary>
+            Little-endian cursor over a byte array (port of <c>ue4pkg.py</c> class <c>R</c>).
+            <see cref="P:ScumStudio.Formats.IO.ByteReader.Position"/> is an absolute index into <see cref="P:ScumStudio.Formats.IO.ByteReader.Data"/>; reads never pass <see cref="P:ScumStudio.Formats.IO.ByteReader.End"/>.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Formats.IO.ByteReader.MaxStringLength">
+            <summary>Upper bound for a single FString length, to fail fast on garbage.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.#ctor(System.Byte[])">
+            <summary>Creates a reader over the whole array.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.#ctor(System.Byte[],System.Int32,System.Int32)">
+            <summary>Creates a reader over <c>data[start .. start+length)</c>; positions stay absolute.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteReader.Data">
+            <summary>Underlying buffer.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteReader.Start">
+            <summary>First readable absolute offset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteReader.End">
+            <summary>Exclusive absolute end offset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteReader.Position">
+            <summary>Absolute read position.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteReader.Remaining">
+            <summary>Bytes left before <see cref="P:ScumStudio.Formats.IO.ByteReader.End"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteReader.RelativePosition">
+            <summary>Position relative to <see cref="P:ScumStudio.Formats.IO.ByteReader.Start"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.U8">
+            <summary>Reads an unsigned byte.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.I8">
+            <summary>Reads a signed byte.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.I16">
+            <summary>Reads an int16.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.U16">
+            <summary>Reads a uint16.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.I32">
+            <summary>Reads an int32.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.U32">
+            <summary>Reads a uint32.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.I64">
+            <summary>Reads an int64.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.U64">
+            <summary>Reads a uint64.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.F32">
+            <summary>Reads a float32.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.F64">
+            <summary>Reads a float64.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.Raw(System.Int32)">
+            <summary>Reads <paramref name="count"/> raw bytes into a new array.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.Skip(System.Int32)">
+            <summary>Skips <paramref name="count"/> bytes.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.Guid">
+            <summary>Reads a 16-byte FGuid.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.FName">
+            <summary>Reads an FName reference (int32 index, int32 number).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.FString">
+            <summary>
+            Reads an FString: int32 length (0 = empty; &gt;0 = Latin-1 bytes incl. NUL; &lt;0 = UTF-16 chars incl. NUL).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteReader.FStringWithEncoding">
+            <summary>Reads an FString and reports whether it was stored as UTF-16.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.IO.ByteWriter">
+            <summary>
+            Growable little-endian byte writer (port of <c>ue4write.py</c> class <c>W</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.#ctor(System.Int32)">
+            <summary>Creates a writer with the given initial capacity.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteWriter.Length">
+            <summary>Number of bytes written.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.IO.ByteWriter.WrittenSpan">
+            <summary>The written bytes (a view; valid until the next write).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.Tell">
+            <summary>Same as <see cref="P:ScumStudio.Formats.IO.ByteWriter.Length"/> (Python <c>tell()</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.U8(System.Byte)">
+            <summary>Writes a byte.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.U16(System.UInt16)">
+            <summary>Writes a uint16.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.I16(System.Int16)">
+            <summary>Writes an int16.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.I32(System.Int32)">
+            <summary>Writes an int32.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.U32(System.UInt32)">
+            <summary>Writes a uint32.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.I64(System.Int64)">
+            <summary>Writes an int64.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.U64(System.UInt64)">
+            <summary>Writes a uint64.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.F32(System.Single)">
+            <summary>Writes a float32.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.F64(System.Double)">
+            <summary>Writes a float64.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.Raw(System.ReadOnlySpan{System.Byte})">
+            <summary>Writes raw bytes.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.Guid(ScumStudio.Formats.FGuid)">
+            <summary>Writes a 16-byte FGuid.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.FName(ScumStudio.Formats.FNameRef)">
+            <summary>Writes an FName reference (int32 index, int32 number).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.Bool32(System.Boolean)">
+            <summary>Writes a UE-style bool (int32 0/1).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.FString(System.String,System.Nullable{System.Boolean})">
+            <summary>
+            Writes an FString like <c>W.fstr</c>: empty = length 0; pure ASCII = narrow with NUL; otherwise UTF-16 with a
+            negative length. <paramref name="wide"/> overrides the choice: true = always UTF-16, false = narrow Latin-1
+            whenever every char fits in a byte (to reproduce names the cooker stored narrow).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.IsLatin1(System.String)">
+            <summary>True when every char is at most 0xFF.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.IsAscii(System.String)">
+            <summary>True when every char is 7-bit ASCII (the condition <c>str.encode('ascii')</c> tests).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.PatchI32(System.Int32,System.Int32)">
+            <summary>Overwrites an int32 at an earlier position.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.IO.ByteWriter.ToArray">
+            <summary>Copies the written bytes to a new array.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.PackageLint">
+            <summary>
+            FName checks on a written package that payload identity cannot see. A package imported under two FNames
+            ("X_2" number 0 and "X" number 3) is loaded twice by the game, which crashed it at checkpoint 46; a name the cooker
+            would have split (<see cref="M:ScumStudio.Formats.FNameRef.Split(System.String)"/>) but that is stored whole is a different FName from the one the game asks for.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.PackageLint.Check(ScumStudio.Formats.Packages.CookedPackage)">
+            <summary>What is wrong with <paramref name="package"/>'s FNames (empty when nothing is).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.CookedPackage">
+            <summary>
+            A cooked UE 4.27 package split into <c>.uasset</c> (header) + <c>.uexp</c> (export payloads) + optional
+            <c>.ubulk</c> (port of <c>ue4pkg.py</c> class <c>Pkg</c>). Instances are immutable views over the loaded bytes.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.BasePath">
+            <summary>Path without extension this package was loaded from (null when built from bytes).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.UAsset">
+            <summary>The raw <c>.uasset</c> bytes.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.UExp">
+            <summary>The raw <c>.uexp</c> bytes (empty when the file does not exist).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.UBulk">
+            <summary>The raw <c>.ubulk</c> bytes, or null.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.Summary">
+            <summary>The package summary.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.NameEntries">
+            <summary>Name table entries including the stored hashes.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.Names">
+            <summary>Name table strings.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.Imports">
+            <summary>Import table.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.Exports">
+            <summary>Export table.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.ImportEnd">
+            <summary>Offset just after the import table.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.ExportEnd">
+            <summary>Offset just after the export table.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedPackage.NameIndex">
+            <summary>Name string to name index (first occurrence).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.Load(System.String)">
+            <summary>
+            Loads <c>{basePath}.uasset</c> and, when present, <c>.uexp</c> and <c>.ubulk</c>.
+            </summary>
+            <param name="basePath">Path without extension (a trailing .uasset/.umap/.uexp is stripped; .umap is honoured).</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.LoadAsync(System.String,System.Threading.CancellationToken)">
+            <summary>Asynchronous version of <see cref="M:ScumStudio.Formats.Packages.CookedPackage.Load(System.String)"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.ResolveHeaderPath(System.String)">
+            <summary>
+            Returns (header file, path without extension) for a package path given with or without extension.
+            <c>.umap</c> is used when no <c>.uasset</c> exists.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.Parse(System.Byte[],System.Byte[],System.Byte[],System.String)">
+            <summary>Parses a package from in-memory bytes.</summary>
+            <param name="uasset">Header bytes.</param>
+            <param name="uexp">Export payload bytes (may be empty).</param>
+            <param name="ubulk">Bulk bytes or null.</param>
+            <param name="basePath">Optional path for display.</param>
+            <exception cref="T:System.FormatException">The header is not a supported package.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.ResolveName(ScumStudio.Formats.FNameRef)">
+            <summary>Formats an FName reference (port of <c>Pkg.nm</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.FindName(System.String)">
+            <summary>Resolves a name string to an FName reference (see <see cref="M:ScumStudio.Formats.FNameRef.Resolve(System.Collections.Generic.IReadOnlyDictionary{System.String,System.Int32},System.String)"/>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.ResolveIndex(System.Int32)">
+            <summary>
+            Describes an FPackageIndex (port of <c>Pkg.ref</c>): <c>None</c>, <c>IMP:name</c> or <c>EXP:name</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetObjectName(System.Int32)">
+            <summary>Object name of the import or export an FPackageIndex points to, or null for 0 / out of range.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetFullPath(System.Int32)">
+            <summary>
+            Full object path of an import or export (outer chain joined with '.' after the package, ':' inside objects
+            is not distinguished), e.g. <c>/Game/Foo/Bar.Bar</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetExportClassName(System.Int32)">
+            <summary>Class name of an export (the object name of its ClassIndex).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetExportUExpOffset(System.Int32)">
+            <summary>Offset of an export's payload inside the <c>.uexp</c> (SerialOffset - TotalHeaderSize).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetExportData(System.Int32)">
+            <summary>
+            The payload bytes of an export sliced from the <c>.uexp</c> (port of <c>Pkg.export_bytes</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetExportBytes(System.Int32)">
+            <summary>The payload bytes of an export as a new array.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetExportRange(System.Int32)">
+            <summary>(uexp offset, length) of an export, clamped to the file like a Python slice.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.ReadPreloadDependencies">
+            <summary>Preload dependency array (port of <c>ue4write.read_preload</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.ReadAssetRegistryData">
+            <summary>
+            Raw asset registry block between AssetRegistryDataOffset and PreloadDependencyOffset
+            (port of <c>ue4write.read_assetreg</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.GetStoredNameHashes">
+            <summary>
+            Stored (NonCasePreserving, CasePreserving) hashes per name (port of <c>ue4write.stored_name_hashes</c>;
+            later duplicates win like the Python dict).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.ReadProperties(System.Int32)">
+            <summary>Reads the tagged property block at the start of an export payload.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.Describe">
+            <summary>Text dump of the header, equivalent to <c>ue4pkg.Pkg.describe()</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedPackage.DescribeDependencies(System.Int32)">
+            <summary>
+            Text dump of the preload (event-driven loader) dependencies of every export, or of <paramref name="exportIndex"/>
+            only: <c>FirstExportDependency</c> and the four consecutive groups it points at in the preload array —
+            SerializationBeforeSerialization, CreateBeforeSerialization, SerializationBeforeCreate, CreateBeforeCreate.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.CookedTextureMip">
+            <summary>One mip of a cooked texture: its <c>FByteBulkData</c> header, its pixels and where the header sits in the export.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.CookedTextureMip.InlineFlags">
+            <summary>Bulk flags of a mip stored in the export (<c>ForceInlinePayload | SingleUse</c>; mips of 64 px and less).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.CookedTextureMip.StreamedFlags">
+            <summary>Bulk flags of a mip in the <c>.ubulk</c> (<c>NoOffsetFixUp | Force_NOT_InlinePayload | PayloadInSeperateFile | PayloadAtEndOfFile</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.Cooked">
+            <summary>The mip's <c>bCooked</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.Flags">
+            <summary>Bulk data flags.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.ElementCount">
+            <summary>Stored element count (bytes).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.SizeOnDisk">
+            <summary>Stored size on disk (bytes).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.OffsetInFile">
+            <summary>Stored offset: absolute file offset of the inline payload, or the offset inside the <c>.ubulk</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.Data">
+            <summary>The pixels: the inline payload, or the <c>.ubulk</c> slice when it was available (else null).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.SizeX">
+            <summary>Width.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.SizeY">
+            <summary>Height.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.SizeZ">
+            <summary>Depth (1).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.OffsetPosition">
+            <summary>Export-relative position of <see cref="P:ScumStudio.Formats.Packages.CookedTextureMip.OffsetInFile"/> as read (-1 for a mip made in memory).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTextureMip.IsInline">
+            <summary>True when the payload is stored in the export (port of <c>parse_tex</c>'s rule).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedTextureMip.IsInlineFlags(System.UInt32)">
+            <summary>The inline rule: <c>ForceInlinePayload</c>, or not <c>PayloadInSeperateFile</c>.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.CookedTexturePlatform">
+            <summary>One <c>FTexturePlatformData</c> of a cooked texture (SCUM cooks one: the PC format).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.PixelFormatName">
+            <summary>The pixel format FName (e.g. <c>PF_DXT1</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.PixelFormat">
+            <summary>The pixel format as text.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.SkipOffset">
+            <summary>Stored skip offset: absolute file offset of the byte after this platform data.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.SkipOffsetPosition">
+            <summary>Export-relative position of <see cref="P:ScumStudio.Formats.Packages.CookedTexturePlatform.SkipOffset"/> as read (-1 for data made in memory).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.EndPosition">
+            <summary>Export-relative end of the platform data as read.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.SizeX">
+            <summary>Width of the top mip.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.SizeY">
+            <summary>Height of the top mip.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.PackedData">
+            <summary>NumSlices and the flag bits (bit 30: optional data follows, bit 31: cube map).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.OptData">
+            <summary>The optional data (8 bytes) when <see cref="P:ScumStudio.Formats.Packages.CookedTexturePlatform.PackedData"/> has bit 30.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.PixelFormatString">
+            <summary>The pixel format string.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.FirstMip">
+            <summary>First mip to serialize.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.Mips">
+            <summary>The mips, largest first.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexturePlatform.IsVirtual">
+            <summary><c>bIsVirtual</c> (always 0: virtual textures are refused).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.CookedTexture2D">
+            <summary>
+            The cooked payload of a <c>Texture2D</c> export (port of <c>parse_tex</c> and <c>build_payload</c> in the owner's
+            <c>build_textures.py</c>, layout in FORMAT_NOTES "Textures"): the tagged properties with <c>bHasGuid</c>, two strip flags and
+            <c>bCooked</c> kept as a prefix, then per platform the pixel format, an absolute skip offset, the sizes, the format string
+            and the mips (inline ones with their absolute file offset, streamed ones with their <c>.ubulk</c> offset), then <c>None</c>.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexture2D.Prefix">
+            <summary>The prefix: tagged properties, <c>bHasGuid</c>, strip flags and <c>bCooked</c>, verbatim.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexture2D.Properties">
+            <summary>The tagged properties of the prefix.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexture2D.Platforms">
+            <summary>The platform data (one for SCUM).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.CookedTexture2D.NoneName">
+            <summary>The <c>None</c> FName that ends the platform list.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedTexture2D.FindExport(ScumStudio.Formats.Packages.CookedPackage)">
+            <summary>Index of the first <c>Texture2D</c> export, or -1.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedTexture2D.Read(ScumStudio.Formats.Packages.CookedPackage,System.Int32)">
+            <summary>Reads export <paramref name="exportIndex"/> of <paramref name="package"/>; streamed mips get their pixels from its <c>.ubulk</c> when loaded.</summary>
+            <exception cref="T:System.FormatException">The payload is not a cooked texture this reader knows (virtual, truncated, trailing bytes).</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedTexture2D.Write(System.Int64)">
+            <summary>
+            Writes the payload as the cook lays it out (port of <c>build_payload</c>): inline mips get the absolute file offset of
+            their pixels, streamed mips are concatenated into the returned <c>.ubulk</c> from the largest, and every skip offset
+            points at the byte after its platform data.
+            </summary>
+            <param name="exportFileOffset">Absolute file offset of the export (TotalHeaderSize + its <c>.uexp</c> offset).</param>
+            <exception cref="T:System.InvalidOperationException">A mip has no pixels.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CookedTexture2D.Relayout(ScumStudio.Formats.Packages.PackageBytes,System.Byte[])">
+            <summary>
+            Puts the absolute offsets of every <c>Texture2D</c> export of a package back where they belong: the skip offsets and
+            the inline mips' <c>OffsetInFile</c> hold TotalHeaderSize + their position, and a rename-copy (a longer or shorter
+            name table) moves the header end. Other exports and the <c>.ubulk</c> (its offsets are relative) are unchanged.
+            </summary>
+            <param name="bytes">The package (header + <c>.uexp</c>).</param>
+            <param name="ubulk">Its <c>.ubulk</c>, checked against the streamed mips when given.</param>
+            <exception cref="T:System.FormatException">A streamed mip lies outside <paramref name="ubulk"/>.</exception>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.NameHashes">
+            <summary>
+            The two 16-bit hashes stored with every package name entry
+            (port of <c>ue4write.py</c> <c>strihash_deprecated</c>, <c>strcrc32</c>, <c>name_hashes</c>).
+            Strings are processed per UTF-16 code unit, like Unreal's TCHAR on Windows.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.NameHashes.StriHashDeprecated(System.String,System.Nullable{System.Boolean})">
+            <summary>
+            Port of <c>strihash_deprecated</c> (Unreal <c>FCrc::Strihash_DEPRECATED</c>): upper-cases each char (ASCII
+            only, as <c>TChar::ToUpper</c> does in UE 4.27) and folds it through the deprecated CRC table.
+            </summary>
+            <remarks>
+            Correction over the Python port: Unreal hashes ANSI names with the <c>ANSICHAR</c> overload, i.e. ONE byte per
+            char; only wide (UTF-16) names fold two bytes per char. <c>ue4write.py</c> always folds two bytes, which is why
+            its rebuilt names differed in the non-case-preserving hash (FORMAT_NOTES: "uasset identical except possibly the
+            16-bit non-case-preserving name hash"). With the ANSI rule every stock SCUM package rebuilds byte-exact.
+            </remarks>
+            <param name="value">The name.</param>
+            <param name="narrow">True when the name is stored as ANSI (default: when it is pure ASCII, as the writer stores it).</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.NameHashes.StrCrc32(System.String,System.Nullable{System.Boolean})">
+            <summary>
+            Port of <c>strcrc32</c> (Unreal <c>FCrc::StrCrc32</c>): zlib CRC-32 over each char widened to 4 little-endian bytes.
+            </summary>
+            <param name="value">The name.</param>
+            <param name="narrow">
+            True when the name is stored as ANSI: chars 0x80..0xFF are then sign-extended like Unreal's signed
+            <c>ANSICHAR</c> (default: when the name is pure ASCII).
+            </param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.NameHashes.Compute(System.String,System.Nullable{System.Boolean})">
+            <summary>Port of <c>name_hashes</c>: (NonCasePreservingHash, CasePreservingHash), low 16 bits of each.</summary>
+            <param name="value">The name.</param>
+            <param name="isWide">
+            Storage of the name: true = UTF-16, false = ANSI. Null = what <see cref="M:ScumStudio.Formats.IO.ByteWriter.FString(System.String,System.Nullable{System.Boolean})"/> would choose
+            (ANSI when pure ASCII).
+            </param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.NameHashes.ComputePythonToolchain(System.String)">
+            <summary>
+            Exact port of <c>ue4write.py name_hashes</c> (two bytes per char for the non-case-preserving hash, Unicode
+            upper-casing). Packages written by the Python toolchain carry these hashes; use it to recognise them.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.NameEntry">
+            <summary>
+            A name table entry (FNameEntrySerialized): the string plus the two 16-bit hashes stored after it.
+            </summary>
+            <param name="Value">The name string.</param>
+            <param name="NonCasePreservingHash">Stored <c>StrCrc_DEPRECATED(upper)</c> low 16 bits.</param>
+            <param name="CasePreservingHash">Stored <c>StrCrc32</c> low 16 bits.</param>
+            <param name="IsWide">True when the string was stored as UTF-16.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.NameEntry.#ctor(System.String,System.UInt16,System.UInt16,System.Boolean)">
+            <summary>
+            A name table entry (FNameEntrySerialized): the string plus the two 16-bit hashes stored after it.
+            </summary>
+            <param name="Value">The name string.</param>
+            <param name="NonCasePreservingHash">Stored <c>StrCrc_DEPRECATED(upper)</c> low 16 bits.</param>
+            <param name="CasePreservingHash">Stored <c>StrCrc32</c> low 16 bits.</param>
+            <param name="IsWide">True when the string was stored as UTF-16.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.NameEntry.Value">
+            <summary>The name string.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.NameEntry.NonCasePreservingHash">
+            <summary>Stored <c>StrCrc_DEPRECATED(upper)</c> low 16 bits.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.NameEntry.CasePreservingHash">
+            <summary>Stored <c>StrCrc32</c> low 16 bits.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.NameEntry.IsWide">
+            <summary>True when the string was stored as UTF-16.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.ImportEntry">
+            <summary>An import table entry (28 bytes: FName ClassPackage, FName ClassName, int32 Outer, FName ObjectName).</summary>
+            <param name="ClassPackage">Class package name (e.g. <c>/Script/CoreUObject</c>).</param>
+            <param name="ClassName">Class name (e.g. <c>Package</c>).</param>
+            <param name="OuterIndex">FPackageIndex of the outer (0 = none).</param>
+            <param name="ObjectName">Object name.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.ImportEntry.#ctor(ScumStudio.Formats.FNameRef,ScumStudio.Formats.FNameRef,System.Int32,ScumStudio.Formats.FNameRef)">
+            <summary>An import table entry (28 bytes: FName ClassPackage, FName ClassName, int32 Outer, FName ObjectName).</summary>
+            <param name="ClassPackage">Class package name (e.g. <c>/Script/CoreUObject</c>).</param>
+            <param name="ClassName">Class name (e.g. <c>Package</c>).</param>
+            <param name="OuterIndex">FPackageIndex of the outer (0 = none).</param>
+            <param name="ObjectName">Object name.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ImportEntry.ClassPackage">
+            <summary>Class package name (e.g. <c>/Script/CoreUObject</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ImportEntry.ClassName">
+            <summary>Class name (e.g. <c>Package</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ImportEntry.OuterIndex">
+            <summary>FPackageIndex of the outer (0 = none).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ImportEntry.ObjectName">
+            <summary>Object name.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.ImportEntry.SerializedSize">
+            <summary>Size on disk.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.ExportEntry">
+            <summary>
+            An export table entry (FObjectExport, 104 bytes in UE 4.27 cooked packages). Integer flags that are
+            UE bools are kept as int32 so a rebuild is byte-exact whatever value the cooker wrote.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.ExportEntry.SerializedSize">
+            <summary>Size on disk.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.ClassIndex">
+            <summary>ClassIndex (FPackageIndex).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.SuperIndex">
+            <summary>SuperIndex (FPackageIndex).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.TemplateIndex">
+            <summary>TemplateIndex (FPackageIndex).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.OuterIndex">
+            <summary>OuterIndex (FPackageIndex).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.ObjectName">
+            <summary>ObjectName.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.ObjectFlags">
+            <summary>ObjectFlags (EObjectFlags).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.SerialSize">
+            <summary>SerialSize (bytes of this export in the .uexp).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.SerialOffset">
+            <summary>SerialOffset (absolute: TotalHeaderSize + offset in the .uexp).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.ForcedExport">
+            <summary>bForcedExport.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.NotForClient">
+            <summary>bNotForClient.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.NotForServer">
+            <summary>bNotForServer.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.PackageGuid">
+            <summary>PackageGuid.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.PackageFlags">
+            <summary>PackageFlags.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.NotAlwaysLoadedForEditorGame">
+            <summary>bNotAlwaysLoadedForEditorGame.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.IsAsset">
+            <summary>bIsAsset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.FirstExportDependency">
+            <summary>FirstExportDependency (index into the preload dependency array, -1 = none).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.SerializationBeforeSerializationDependencies">
+            <summary>SerializationBeforeSerializationDependencies count.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.CreateBeforeSerializationDependencies">
+            <summary>CreateBeforeSerializationDependencies count.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.SerializationBeforeCreateDependencies">
+            <summary>SerializationBeforeCreateDependencies count.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.CreateBeforeCreateDependencies">
+            <summary>CreateBeforeCreateDependencies count.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.ExportEntry.PreloadDependencyTotal">
+            <summary>Total number of preload dependency entries this export owns.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.PackagePatcher">
+            <summary>
+            Same-size in-place edits of a <c>.uexp</c> (the "same-size patch" mode of the toolchain: floats, vectors,
+            int32 object indices, FName indices, bools, enum values). All offsets are <c>.uexp</c> file offsets.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.FindTagValueOffsets(ScumStudio.Formats.Packages.CookedPackage,System.Int32,System.String,System.String)">
+            <summary>
+            Byte-search for every tag <paramref name="name"/>:<paramref name="type"/> in one export and return
+            (uexp offset of the value, value size) (port of <c>clone_vehicle.py tag_offsets</c>).
+            </summary>
+            <remarks>
+            Faithful to the Python helper, including its pitfalls: only numberless FNames are matched; for
+            ArrayProperty/SetProperty the returned offset points at the inner-type FName (the value starts 8 bytes later);
+            for BoolProperty it points after the tag (the bool byte is 2 bytes earlier); tags with a property guid are
+            misplaced. Prefer <see cref="M:ScumStudio.Formats.Properties.PropertyBlock.FindAll(System.String,System.String)"/> + <see cref="M:ScumStudio.Formats.Properties.PropertyBlock.ToUExpOffset(System.Int32)"/>.
+            </remarks>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.WriteFloat(System.Span{System.Byte},System.Int32,System.Single)">
+            <summary>Writes a float32 at a .uexp offset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.WriteInt32(System.Span{System.Byte},System.Int32,System.Int32)">
+            <summary>Writes an int32 at a .uexp offset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.WriteVector(System.Span{System.Byte},System.Int32,System.Numerics.Vector3)">
+            <summary>Writes three floats (Vector / Rotator pitch-yaw-roll) at a .uexp offset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.WriteVector4(System.Span{System.Byte},System.Int32,System.Numerics.Vector4)">
+            <summary>Writes four floats (Quat / LinearColor / Vector4) at a .uexp offset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.WriteFName(System.Span{System.Byte},System.Int32,ScumStudio.Formats.FNameRef)">
+            <summary>Writes an FName reference (index, number) at a .uexp offset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetFloat(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.PropertyTag,System.Single)">
+            <summary>Sets a top-level or nested FloatProperty in place.</summary>
+            <exception cref="T:System.InvalidOperationException">The tag is not a 4-byte FloatProperty.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetInt(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.PropertyTag,System.Int32)">
+            <summary>Sets an IntProperty in place.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetObjectIndex(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.PropertyTag,System.Int32)">
+            <summary>Sets an ObjectProperty / ClassProperty package index in place.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetBool(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.PropertyTag,System.Boolean)">
+            <summary>Sets a BoolProperty in place (the value byte lives inside the tag).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetName(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.PropertyTag,ScumStudio.Formats.FNameRef)">
+            <summary>Sets a NameProperty, EnumProperty or enum ByteProperty value (an FName) in place.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetVector(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.PropertyTag,System.Numerics.Vector3)">
+            <summary>Sets a native Vector (or Rotator: X=pitch, Y=yaw, Z=roll) struct in place.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackagePatcher.SetVector(System.Span{System.Byte},ScumStudio.Formats.Properties.PropertyBlock,ScumStudio.Formats.Properties.VectorValue,System.Numerics.Vector3)">
+            <summary>Overwrites any decoded 12-byte vector value (e.g. an array item) in place.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.EngineVersionInfo">
+            <summary>An engine version record (FEngineVersion) as stored in the package summary.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.EngineVersionInfo.#ctor(System.UInt16,System.UInt16,System.UInt16,System.UInt32,System.String)">
+            <summary>An engine version record (FEngineVersion) as stored in the package summary.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.EngineVersionInfo.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.CustomVersionInfo">
+            <summary>A custom version entry (FCustomVersion, optimized layout: guid + int32).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.CustomVersionInfo.#ctor(ScumStudio.Formats.FGuid,System.Int32)">
+            <summary>A custom version entry (FCustomVersion, optimized layout: guid + int32).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.GenerationInfo">
+            <summary>A generation record (export count, name count).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.GenerationInfo.#ctor(System.Int32,System.Int32)">
+            <summary>A generation record (export count, name count).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.PackageSummary">
+            <summary>
+            FPackageFileSummary of a cooked UE 4.27 package (port of the summary part of <c>ue4pkg.py Pkg.parse</c>).
+            Field names follow the Unreal names; offsets are absolute positions in the <c>.uasset</c>.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.PackageSummary.PackageMagic">
+            <summary>Package file magic (<c>PACKAGE_FILE_TAG</c>).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.PackageSummary.PkgFilterEditorOnly">
+            <summary><c>PKG_FilterEditorOnly</c>.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.PackageSummary.PkgUnversionedProperties">
+            <summary><c>PKG_UnversionedProperties</c>.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.PackageSummary.PkgCooked">
+            <summary><c>PKG_Cooked</c>.</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Packages.PackageSummary.UnversionedUE4Version">
+            <summary>UE4 object version used when the file stores 0 (unversioned): 4.27 = 522.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.LegacyFileVersion">
+            <summary>LegacyFileVersion (SCUM: -7).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.LegacyUE3Version">
+            <summary>LegacyUE3Version (present when LegacyFileVersion != -4).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.FileVersionUE4">
+            <summary>FileVersionUE4 as stored in the file (SCUM: 0 = unversioned).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.EffectiveVersionUE4">
+            <summary>Effective UE4 version (<see cref="P:ScumStudio.Formats.Packages.PackageSummary.FileVersionUE4"/>, or 522 when 0).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.FileVersionUE5">
+            <summary>FileVersionUE5 (only present when LegacyFileVersion &lt;= -8).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.FileVersionLicensee">
+            <summary>FileVersionLicenseeUE4.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.CustomVersions">
+            <summary>Custom versions (empty for SCUM cooked packages).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.TotalHeaderSize">
+            <summary>TotalHeaderSize = size of the .uasset; export serial offsets start here.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.FolderName">
+            <summary>FolderName (usually "None").</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.PackageFlags">
+            <summary>PackageFlags (SCUM: 0x80000000).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.NameCount">
+            <summary>NameCount.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.NameOffset">
+            <summary>NameOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.GatherableTextDataCount">
+            <summary>GatherableTextDataCount.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.GatherableTextDataOffset">
+            <summary>GatherableTextDataOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.ExportCount">
+            <summary>ExportCount.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.ExportOffset">
+            <summary>ExportOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.ImportCount">
+            <summary>ImportCount.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.ImportOffset">
+            <summary>ImportOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.DependsOffset">
+            <summary>DependsOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.SoftPackageReferencesCount">
+            <summary>SoftPackageReferencesCount.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.SoftPackageReferencesOffset">
+            <summary>SoftPackageReferencesOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.SearchableNamesOffset">
+            <summary>SearchableNamesOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.ThumbnailTableOffset">
+            <summary>ThumbnailTableOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.Guid">
+            <summary>Package guid.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.PersistentGuid">
+            <summary>PersistentGuid (only when not FilterEditorOnly).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.OwnerPersistentGuid">
+            <summary>OwnerPersistentGuid (versions 516..517, not FilterEditorOnly).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.Generations">
+            <summary>Generations.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.SavedByEngineVersion">
+            <summary>SavedByEngineVersion.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.CompatibleWithEngineVersion">
+            <summary>CompatibleWithEngineVersion.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.CompressionFlags">
+            <summary>CompressionFlags.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.CompressedChunks">
+            <summary>Compressed chunk records (16 bytes each; always empty in practice).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.PackageSource">
+            <summary>PackageSource.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.AdditionalPackagesToCook">
+            <summary>AdditionalPackagesToCook.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.NumTextureAllocations">
+            <summary>NumTextureAllocations (only when LegacyFileVersion &gt; -7).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.AssetRegistryDataOffset">
+            <summary>AssetRegistryDataOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.BulkDataStartOffset">
+            <summary>BulkDataStartOffset (= TotalHeaderSize + uexp payload length for cooked packages).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.WorldTileInfoDataOffset">
+            <summary>WorldTileInfoDataOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.ChunkIds">
+            <summary>ChunkIDs.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.PreloadDependencyCount">
+            <summary>PreloadDependencyCount.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.PreloadDependencyOffset">
+            <summary>PreloadDependencyOffset.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.SummaryEnd">
+            <summary>Offset of the first byte after the summary.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.IsFilterEditorOnly">
+            <summary>True when PKG_FilterEditorOnly is set.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.IsUnversionedProperties">
+            <summary>True when PKG_UnversionedProperties is set (not the case for SCUM).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageSummary.IsCooked">
+            <summary>True when PKG_Cooked is set.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.PackageBuildInput">
+            <summary>Everything <see cref="M:ScumStudio.Formats.Packages.PackageWriter.Build(ScumStudio.Formats.Packages.PackageBuildInput)"/> needs to lay out a package.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.Summary">
+            <summary>Summary to copy the version/flag/guid/engine fields from; offsets and counts are recomputed.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.Names">
+            <summary>Name table.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.Imports">
+            <summary>Import table (FName references index <see cref="P:ScumStudio.Formats.Packages.PackageBuildInput.Names"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.Exports">
+            <summary>
+            Export table. SerialSize and SerialOffset are ignored and recomputed from <see cref="P:ScumStudio.Formats.Packages.PackageBuildInput.ExportData"/>.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.ExportData">
+            <summary>Export payloads, aligned with <see cref="P:ScumStudio.Formats.Packages.PackageBuildInput.Exports"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.PreloadDependencies">
+            <summary>Preload dependency array (FPackageIndex values).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.AssetRegistryData">
+            <summary>Asset registry block written after the depends map (default: int32 0 = no objects).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.NameHashOverride">
+            <summary>Optional per-name hash override (e.g. the hashes stored in the original package).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBuildInput.NameIsWide">
+            <summary>
+            Optional per-name "store as UTF-16" flags aligned with <see cref="P:ScumStudio.Formats.Packages.PackageBuildInput.Names"/>. Null = ASCII when possible,
+            UTF-16 otherwise (the Python writer's rule).
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.PackageBytes">
+            <summary>The two files of a split cooked package.</summary>
+            <param name="UAsset">Header bytes.</param>
+            <param name="UExp">Export payloads followed by the 4-byte package tag.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackageBytes.#ctor(System.Byte[],System.Byte[])">
+            <summary>The two files of a split cooked package.</summary>
+            <param name="UAsset">Header bytes.</param>
+            <param name="UExp">Export payloads followed by the 4-byte package tag.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBytes.UAsset">
+            <summary>Header bytes.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.PackageBytes.UExp">
+            <summary>Export payloads followed by the 4-byte package tag.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackageBytes.WriteAsync(System.String,System.String,System.Threading.CancellationToken)">
+            <summary>Writes <c>{basePath}.uasset</c> (or <paramref name="headerExtension"/>) and <c>{basePath}.uexp</c>.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.PackageWriter">
+            <summary>
+            Writes a complete cooked package from its tables (port of <c>ue4write.py build_package</c>): unversioned summary,
+            names with hashes, 28-byte imports, 104-byte exports, a zero depends map, the asset registry block and preload
+            dependencies; every offset and size is recomputed.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackageWriter.Build(ScumStudio.Formats.Packages.PackageBuildInput)">
+            <summary>Builds (uasset, uexp) bytes. Port of <c>build_package</c>.</summary>
+            <exception cref="T:System.ArgumentException">Export payload count does not match the export count.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackageWriter.Rebuild(ScumStudio.Formats.Packages.CookedPackage,System.Boolean)">
+            <summary>
+            Rebuilds a package from its own parsed tables (what <c>roundtrip_check</c> does). With
+            <paramref name="useStoredNameHashes"/> the hashes stored in the original name table are reused.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackageWriter.ToBuildInput(ScumStudio.Formats.Packages.CookedPackage,System.Boolean)">
+            <summary>Creates a build input carrying every table of <paramref name="package"/> unchanged.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.PackageWriter.RelocatedWorldTileInfoOffset(ScumStudio.Formats.Packages.PackageSummary,ScumStudio.Formats.Packages.PackageWriter.SummaryOffsets)">
+            <summary>
+            The cooked <c>FWorldTileInfo</c> of a World Composition sublevel sits inside the block copied as "asset registry
+            data" (between AssetRegistryDataOffset and PreloadDependencyOffset). When the tables in front of it change size the
+            block moves, so the stored offset is carried along; anything else (0 = no tile info) is written verbatim.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.RoundTripResult">
+            <summary>Result of a byte-exact read → rebuild → compare check of one package.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.Path">
+            <summary>Package path without extension.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.UAssetIdentical">
+            <summary>True when the rebuilt .uasset equals the original.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.UExpIdentical">
+            <summary>True when the rebuilt .uexp equals the original.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.FirstUAssetDifference">
+            <summary>First differing .uasset offset (or the shorter length when one is a prefix), null when identical.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.FirstUExpDifference">
+            <summary>First differing .uexp offset, null when identical.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.OriginalUAssetLength">
+            <summary>Original .uasset length.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.RebuiltUAssetLength">
+            <summary>Rebuilt .uasset length.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.OriginalUExpLength">
+            <summary>Original .uexp length.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.RebuiltUExpLength">
+            <summary>Rebuilt .uexp length.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.NameCount">
+            <summary>Number of names in the package.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.NameHashMismatches">
+            <summary>Names whose stored hashes differ from the computed ones: (name, stored, computed).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.PythonToolchainHashNames">
+            <summary>
+            How many of <see cref="P:ScumStudio.Formats.Packages.RoundTripResult.NameHashMismatches"/> match the Python toolchain's hash instead
+            (<see cref="M:ScumStudio.Formats.Packages.NameHashes.ComputePythonToolchain(System.String)"/>), i.e. names written by <c>ue4write.py</c>.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.NameHashesExplained">
+            <summary>True when every stored name hash is either Unreal's or the Python toolchain's.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.Error">
+            <summary>Error message when the package could not be read or rebuilt.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.IsIdentical">
+            <summary>True when both files are byte-identical.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.IdenticalWithStoredHashes">
+            <summary>
+            Set when the rebuild with recomputed name hashes differed only because of stored hashes: true when a second
+            rebuild that reuses the stored hashes is byte-identical (typical for packages written by <c>ue4write.py</c>).
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.RoundTripResult.IsLayoutIdentical">
+            <summary>True when the layout round-trips: identical, or identical once the stored name hashes are kept.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.RoundTripResult.ToString">
+            <summary>One-line summary in the spirit of <c>roundtrip_check</c>'s output.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.RoundTripVerifier">
+            <summary>
+            Byte-exact round-trip verification: read a package, rebuild it with <see cref="T:ScumStudio.Formats.Packages.PackageWriter"/> and compare
+            (port of <c>ue4write.py roundtrip_check</c>, which rebuilds with freshly computed name hashes).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.RoundTripVerifier.Verify(System.String,System.Boolean)">
+            <summary>Verifies one package given by path (with or without extension).</summary>
+            <param name="path">Package path.</param>
+            <param name="useStoredNameHashes">Reuse the stored name hashes instead of recomputing them.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.RoundTripVerifier.Verify(ScumStudio.Formats.Packages.CookedPackage,System.Boolean)">
+            <summary>Verifies an already loaded package.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.RoundTripVerifier.FindPackages(System.String,System.Boolean)">
+            <summary>
+            Enumerates package base paths (files ending in .uasset or .umap) under a directory, sorted ordinally.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.RoundTripVerifier.VerifyDirectory(System.String,System.Boolean,System.Boolean)">
+            <summary>Verifies every package under a directory (in parallel).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.RoundTripVerifier.FirstDifference(System.ReadOnlySpan{System.Byte},System.ReadOnlySpan{System.Byte})">
+            <summary>Index of the first differing byte; the shorter length when one is a prefix of the other; null when equal.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.TextureSkipOffsets">
+            <summary>
+            A cooked UE 4.27 texture stores, before each pixel format's platform data, the <em>absolute</em> file offset just past
+            it (<c>UTexture::SerializeCookedPlatformData</c>'s <c>SkipOffset</c>; UE5 made it relative). The loader seeks there for a
+            format it cannot use. When a rewritten package moves a texture (a landscape tile whose grass was cleared grows its
+            components ahead of the tile's heightmap and weightmap textures), the stored offsets still name the old place: the
+            texture loads only while nothing seeks, and a strict reader (CUE4Parse, a server without that format) lands in the
+            middle of other data. <see cref="M:ScumStudio.Formats.Packages.TextureSkipOffsets.Relocate(System.ReadOnlyMemory{System.Byte},System.Collections.Generic.IReadOnlyList{System.String},System.Int64,System.Int64)"/> moves them with the texture (defolt_0999's real Z_4 project, 2026-10-16:
+            31 heightmaps/weightmaps of Landscape_Z_4_1b and _1d).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.TextureSkipOffsets.IsTextureClass(System.String)">
+            <summary>True for the classes whose cooked data carries the offsets (<see cref="F:ScumStudio.Formats.Packages.TextureSkipOffsets.TextureClasses"/>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.TextureSkipOffsets.Relocate(System.ReadOnlyMemory{System.Byte},System.Collections.Generic.IReadOnlyList{System.String},System.Int64,System.Int64)">
+            <summary>
+            The payload of a texture export now laid out at <paramref name="newStart"/> (absolute), its skip offsets moved there
+            from wherever they were written; <paramref name="previousStart"/> is where the bytes were read from, when known. The
+            payload comes back unchanged when it already fits, is no cooked texture, or its offsets cannot be followed.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.TextureSkipOffsets.FirstFormatName(System.ReadOnlyMemory{System.Byte},System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>Offset of the first pixel format name in a cooked texture payload, or null when it is none.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.TextureSkipOffsets.Chain(System.ReadOnlySpan{System.Byte},System.Collections.Generic.IReadOnlyList{System.String},System.Int32,System.Int64)">
+            <summary>
+            With the payload's bytes read from <paramref name="start"/>, the positions of the skip offsets: each one must land on
+            the next format name after its platform data, the last on the closing <c>None</c>; null when they do not.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.WorldTileInfo">
+            <summary>
+            The World Composition tile record (<c>FWorldTileInfo</c>) that every streaming sublevel of a World Composition map
+            carries in its package summary at <see cref="P:ScumStudio.Formats.Packages.PackageSummary.WorldTileInfoDataOffset"/>. The cooked game rebuilds
+            the tile list from these records (<c>UWorldComposition::Rescan</c>); the persistent level itself holds no list.
+            Verified on SCUM 1.3.3 (UE 4.27): 137 bytes for <c>A_0_Outpost_Exterior</c>, layout below.
+            </summary>
+            <param name="Position">Tile position offset (FIntVector). SCUM stores 0,0,0: bounds are absolute.</param>
+            <param name="BoundsMin">World-space bounds minimum, centimetres (from <c>FBox</c>).</param>
+            <param name="BoundsMax">World-space bounds maximum, centimetres.</param>
+            <param name="BoundsValid">The FBox <c>IsValid</c> byte.</param>
+            <param name="Layer">Streaming layer.</param>
+            <param name="HideInTileView">Editor flag (uint32 bool).</param>
+            <param name="ParentTilePackageName">Parent tile package (long package name), or <c>None</c> for roots.</param>
+            <param name="LodList">LOD streaming records.</param>
+            <param name="ZOrder">Draw order in the world composition view.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileInfo.#ctor(System.ValueTuple{System.Int32,System.Int32,System.Int32},ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector,System.Boolean,ScumStudio.Formats.Packages.WorldTileLayer,System.Boolean,System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Packages.WorldTileLodInfo},System.Int32)">
+            <summary>
+            The World Composition tile record (<c>FWorldTileInfo</c>) that every streaming sublevel of a World Composition map
+            carries in its package summary at <see cref="P:ScumStudio.Formats.Packages.PackageSummary.WorldTileInfoDataOffset"/>. The cooked game rebuilds
+            the tile list from these records (<c>UWorldComposition::Rescan</c>); the persistent level itself holds no list.
+            Verified on SCUM 1.3.3 (UE 4.27): 137 bytes for <c>A_0_Outpost_Exterior</c>, layout below.
+            </summary>
+            <param name="Position">Tile position offset (FIntVector). SCUM stores 0,0,0: bounds are absolute.</param>
+            <param name="BoundsMin">World-space bounds minimum, centimetres (from <c>FBox</c>).</param>
+            <param name="BoundsMax">World-space bounds maximum, centimetres.</param>
+            <param name="BoundsValid">The FBox <c>IsValid</c> byte.</param>
+            <param name="Layer">Streaming layer.</param>
+            <param name="HideInTileView">Editor flag (uint32 bool).</param>
+            <param name="ParentTilePackageName">Parent tile package (long package name), or <c>None</c> for roots.</param>
+            <param name="LodList">LOD streaming records.</param>
+            <param name="ZOrder">Draw order in the world composition view.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.Position">
+            <summary>Tile position offset (FIntVector). SCUM stores 0,0,0: bounds are absolute.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.BoundsMin">
+            <summary>World-space bounds minimum, centimetres (from <c>FBox</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.BoundsMax">
+            <summary>World-space bounds maximum, centimetres.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.BoundsValid">
+            <summary>The FBox <c>IsValid</c> byte.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.Layer">
+            <summary>Streaming layer.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.HideInTileView">
+            <summary>Editor flag (uint32 bool).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.ParentTilePackageName">
+            <summary>Parent tile package (long package name), or <c>None</c> for roots.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.LodList">
+            <summary>LOD streaming records.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.ZOrder">
+            <summary>Draw order in the world composition view.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.SerializedLength">
+            <summary>Byte length of the record as read (useful for same-size patching).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.Center">
+            <summary>Centre of the bounds in world centimetres.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.Size">
+            <summary>Size of the bounds in world centimetres.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileInfo.HasParent">
+            <summary>True when the tile has a parent tile (the game streams it relative to that parent).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileInfo.TryRead(ScumStudio.Formats.Packages.CookedPackage)">
+            <summary>
+            Reads the record of <paramref name="package"/>, or null when the package is not a World Composition tile
+            (<see cref="P:ScumStudio.Formats.Packages.PackageSummary.WorldTileInfoDataOffset"/> is 0, e.g. the persistent level, or any non-level package).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileInfo.Read(ScumStudio.Formats.IO.ByteReader)">
+            <summary>Reads an <c>FWorldTileInfo</c> at the reader's position (UE 4.27 layout: all versioned fields present).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileInfo.Write(ScumStudio.Formats.IO.ByteWriter)">
+            <summary>Serialises the record in the same layout as <see cref="M:ScumStudio.Formats.Packages.WorldTileInfo.Read(ScumStudio.Formats.IO.ByteReader)"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileInfo.ToString">
+            <summary>One-line summary for CLI output.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.WorldTileLayer">
+            <summary><c>FWorldTileLayer</c>: the streaming layer a tile belongs to.</summary>
+            <param name="Name">Layer name, e.g. <c>CityBlock10000</c>, <c>Outpost_Buildings</c>, <c>Landscape_0_5</c>.</param>
+            <param name="Reserved0">Unused int32.</param>
+            <param name="Reserved1">Unused FIntPoint.</param>
+            <param name="StreamingDistance">Distance in centimetres at which tiles of this layer stream in.</param>
+            <param name="DistanceStreamingEnabled">False for layers that are always loaded.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileLayer.#ctor(System.String,System.Int32,System.ValueTuple{System.Int32,System.Int32},System.Int32,System.Boolean)">
+            <summary><c>FWorldTileLayer</c>: the streaming layer a tile belongs to.</summary>
+            <param name="Name">Layer name, e.g. <c>CityBlock10000</c>, <c>Outpost_Buildings</c>, <c>Landscape_0_5</c>.</param>
+            <param name="Reserved0">Unused int32.</param>
+            <param name="Reserved1">Unused FIntPoint.</param>
+            <param name="StreamingDistance">Distance in centimetres at which tiles of this layer stream in.</param>
+            <param name="DistanceStreamingEnabled">False for layers that are always loaded.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileLayer.Name">
+            <summary>Layer name, e.g. <c>CityBlock10000</c>, <c>Outpost_Buildings</c>, <c>Landscape_0_5</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileLayer.Reserved0">
+            <summary>Unused int32.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileLayer.Reserved1">
+            <summary>Unused FIntPoint.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileLayer.StreamingDistance">
+            <summary>Distance in centimetres at which tiles of this layer stream in.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Packages.WorldTileLayer.DistanceStreamingEnabled">
+            <summary>False for layers that are always loaded.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Packages.WorldTileLodInfo">
+            <summary><c>FWorldTileLODInfo</c>: a LOD level of a tile.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Packages.WorldTileLodInfo.#ctor(System.Int32,System.Single,System.Single,System.Int32,System.Int32)">
+            <summary><c>FWorldTileLODInfo</c>: a LOD level of a tile.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.DataTableRow">
+            <summary>One row of a cooked DataTable: its name and tagged properties (offsets relative to the export payload).</summary>
+            <param name="Name">Row name.</param>
+            <param name="Offset">Where the row (its FName) starts in the payload.</param>
+            <param name="End">Just after the row's terminating <c>None</c>.</param>
+            <param name="Properties">The row struct's tagged members.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRow.#ctor(System.String,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyTag})">
+            <summary>One row of a cooked DataTable: its name and tagged properties (offsets relative to the export payload).</summary>
+            <param name="Name">Row name.</param>
+            <param name="Offset">Where the row (its FName) starts in the payload.</param>
+            <param name="End">Just after the row's terminating <c>None</c>.</param>
+            <param name="Properties">The row struct's tagged members.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.DataTableRow.Name">
+            <summary>Row name.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.DataTableRow.Offset">
+            <summary>Where the row (its FName) starts in the payload.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.DataTableRow.End">
+            <summary>Just after the row's terminating <c>None</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.DataTableRow.Properties">
+            <summary>The row struct's tagged members.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRow.EnumerateAll">
+            <summary>Every member with a path (<see cref="M:ScumStudio.Formats.Properties.PropertyBlock.EnumerateAll"/>).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.DataTableRows">
+            <summary>
+            The rows of a cooked <c>DataTable</c> export (UE 4.27 <c>UDataTable::Serialize</c>): after the tagged block, the
+            object's guid flag (int32, then a guid when set), the row count, then each row as its FName and tagged members up to
+            <c>None</c>. Rows are what the game looks values up in (SCUM's melee damage: <c>WeaponDesc_Table</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRows.PathOf(System.String,System.String)">
+            <summary>The edit path of member <paramref name="member"/> of row <paramref name="row"/> (<c>Rows[1H_KitchenKnife].Damage</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRows.Read(ScumStudio.Formats.Packages.CookedPackage,System.Int32)">
+            <summary>The rows of export <paramref name="exportIndex"/> (empty when it is not a DataTable).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRows.Read(ScumStudio.Formats.Packages.CookedPackage,System.Byte[],System.Int32,System.Collections.Generic.IReadOnlyList{System.String})">
+            <summary>The rows in a DataTable export payload (e.g. an edited copy whose name table <paramref name="names"/> has grown).</summary>
+            <exception cref="T:System.FormatException">The payload does not hold readable rows.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRows.AddRowCopy(ScumStudio.Formats.Packages.CookedPackage,System.Byte[],System.Int32,System.String,ScumStudio.Formats.FNameRef,System.Collections.Generic.IReadOnlyList{System.String},System.Func{System.Byte[],ScumStudio.Formats.Properties.DataTableRow,System.Byte[]})">
+            <summary>
+            The payload with a row added as a copy of <paramref name="sourceRow"/> (after the last row);
+            the row name is <paramref name="newRowName"/> in the (possibly grown) name table <paramref name="names"/>.
+            </summary>
+            <param name="package">The package the payload belongs to.</param>
+            <param name="payload">The DataTable export's payload.</param>
+            <param name="exportIndex">The DataTable export.</param>
+            <param name="sourceRow">The row to copy.</param>
+            <param name="newRowName">The copy's row name.</param>
+            <param name="names">The package's name table.</param>
+            <param name="edit">Changes the copied row's bytes before it goes in (offsets: the source row's tag offsets minus its <see cref="P:ScumStudio.Formats.Properties.DataTableRow.Offset"/>).</param>
+            <exception cref="T:System.InvalidOperationException">The source row is missing or the new row exists.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DataTableRows.Layout(ScumStudio.Formats.Packages.CookedPackage,System.Byte[],System.Int32)">
+            <summary>Where the row count is, after the tagged block and the guid flag.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PropertyBlock">
+            <summary>
+            The tagged property block at the start of an export payload. Offsets of tags and values are relative to the
+            export payload start; <see cref="M:ScumStudio.Formats.Properties.PropertyBlock.ToUExpOffset(System.Int32)"/> converts them to <c>.uexp</c> file offsets for in-place patches.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.ExportIndex">
+            <summary>0-based export index (-1 when read from a detached payload).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.ExportName">
+            <summary>Export object name.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.ClassName">
+            <summary>Export class name.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.UExpBaseOffset">
+            <summary>Offset of the export payload in the <c>.uexp</c> (SerialOffset - TotalHeaderSize).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.PayloadLength">
+            <summary>Export payload length.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.EndOffset">
+            <summary>Offset just after the terminating <c>None</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.NativeDataLength">
+            <summary>Bytes after the property block (bHasGuid + native data for UObjects).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyBlock.Properties">
+            <summary>Top-level tags in file order.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.ToUExpOffset(System.Int32)">
+            <summary>Converts an export-relative offset to a <c>.uexp</c> offset.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.Find(System.String,System.Int32)">
+            <summary>First top-level tag named <paramref name="name"/> with the given static array index.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.EnumerateAll">
+            <summary>
+            Every tag in the block, depth first, with a path: struct members as <c>Parent.Child</c>, array-of-struct items
+            as <c>Parent[i].Child</c>, static array indices as <c>Name#k</c> (only when k != 0).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.FindAll(System.String,System.String)">
+            <summary>All tags (at any depth) matching a name and optionally a type — the model-based <c>tag_offsets</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.GetByPath(System.String)">
+            <summary>The tag at a path produced by <see cref="M:ScumStudio.Formats.Properties.PropertyBlock.EnumerateAll"/>, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.CountRawValues">
+            <summary>Number of values anywhere in the block that could not be decoded.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.ToJson">
+            <summary>JSON-friendly representation.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyBlock.Format">
+            <summary>Indented text dump (port of <c>props.fmt</c>).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PropertyFormatter">
+            <summary>Text formatter for property lists (port of <c>props.py fmt</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyFormatter.Format(System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyTag},System.Int32)">
+            <summary>Formats tags as indented lines.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PropertyJson">
+            <summary>Converts property blocks and values to <see cref="T:System.Text.Json.Nodes.JsonNode"/> trees.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyJson.ToJson(ScumStudio.Formats.Properties.PropertyBlock)">
+            <summary>JSON for a whole block.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyJson.TagsToJson(System.Collections.Generic.IEnumerable{ScumStudio.Formats.Properties.PropertyTag})">
+            <summary>JSON array of tags.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyJson.TagToJson(ScumStudio.Formats.Properties.PropertyTag)">
+            <summary>JSON for one tag.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyJson.ValueToJson(ScumStudio.Formats.Properties.PropertyValue)">
+            <summary>JSON for one value.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PropertyReader">
+            <summary>
+            Reads tagged (versioned) property blocks of cooked UE 4.27 packages (port of <c>props.py</c>
+            <c>read_tagged</c> / <c>decode_value</c>, extended to all property types used by SCUM).
+            </summary>
+            <remarks>
+            Every tag value is decoded from its own <c>Size</c>-byte window, like props.py which slices <c>raw</c> first, so a
+            value that cannot be decoded never derails the rest of the block: it becomes a <see cref="T:ScumStudio.Formats.Properties.RawValue"/>.
+            Natively serialized structs (binary, no tags) are listed in <see cref="P:ScumStudio.Formats.Properties.PropertyReader.NativeStructs"/>; every other struct is
+            read as tagged members up to <c>None</c>. Unlike props.py, <c>Transform</c> is read as a TAGGED struct
+            (FORMAT_NOTES: "element Transform (Translation/Scale3D tags)"); the 10-float layout is only a fallback.
+            </remarks>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyReader.NativeStructs">
+            <summary>Struct names serialized natively (binary) inside tagged property blocks, with their fixed size (null = variable).</summary>
+        </member>
+        <member name="F:ScumStudio.Formats.Properties.PropertyReader.MapStructs">
+            <summary>
+            Map properties whose struct keys and values a tag does not name (a 4.27 map tag names only <c>StructProperty</c>), by
+            property name: (key struct, value struct).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyReader.#ctor(System.Collections.Generic.IReadOnlyList{System.String},System.Func{System.Int32,System.String},System.Byte[],System.Int32)">
+            <summary>Creates a reader over <paramref name="data"/>; offsets are reported relative to <paramref name="baseOffset"/>.</summary>
+            <param name="names">Package name table.</param>
+            <param name="resolveIndex">FPackageIndex formatter (e.g. <see cref="M:ScumStudio.Formats.Packages.CookedPackage.ResolveIndex(System.Int32)"/>).</param>
+            <param name="data">Buffer holding the block.</param>
+            <param name="baseOffset">Absolute position in <paramref name="data"/> that counts as offset 0.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyReader.ReadExport(ScumStudio.Formats.Packages.CookedPackage,System.Int32)">
+            <summary>Reads the property block at the start of export <paramref name="exportIndex"/> (0-based).</summary>
+            <exception cref="T:System.FormatException">The export does not start with a readable tagged property block.</exception>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyReader.ReadPayload(ScumStudio.Formats.Packages.CookedPackage,System.Byte[],System.Int32)">
+            <summary>
+            Reads a property block from an arbitrary export payload (e.g. an edited copy). Offsets are relative to the payload.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyReader.ReadPayload(ScumStudio.Formats.Packages.CookedPackage,System.Byte[],System.Collections.Generic.IReadOnlyList{System.String},System.Int32)">
+            <summary>
+            <see cref="M:ScumStudio.Formats.Properties.PropertyReader.ReadPayload(ScumStudio.Formats.Packages.CookedPackage,System.Byte[],System.Int32)"/> against a name table that grew while the package was edited (a
+            payload written by the editor may name entries the package's own table does not have yet).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyReader.ReadTaggedList(ScumStudio.Formats.IO.ByteReader)">
+            <summary>
+            Reads tags until <c>None</c> (port of <c>read_tagged</c>); leaves <paramref name="r"/> just after the terminator.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyReader.ReadElement(ScumStudio.Formats.IO.ByteReader,System.String,System.String,System.Boolean)">
+            <summary>Reads one value of a non-container type (array/set/map element or a simple tag value).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PropertyTag">
+            <summary>
+            One serialized FPropertyTag plus its decoded value (port of the tag dict built by <c>props.py read_tagged</c>).
+            All offsets are relative to the start of the export payload (the <c>start</c> key of props.py); convert them to
+            <c>.uexp</c> offsets with <see cref="M:ScumStudio.Formats.Properties.PropertyBlock.ToUExpOffset(System.Int32)"/>.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.Name">
+            <summary>Property name (formatted, e.g. <c>RelativeLocation</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.NameRef">
+            <summary>The raw FName of the property name.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.Type">
+            <summary>Property type (e.g. <c>FloatProperty</c>, <c>StructProperty</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.Size">
+            <summary>Serialized value size in bytes.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.ArrayIndex">
+            <summary>Static array index.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.StructName">
+            <summary>Struct name for <c>StructProperty</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.StructGuid">
+            <summary>Struct guid for <c>StructProperty</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.BoolValue">
+            <summary>Value of a <c>BoolProperty</c> (stored in the tag, the value itself has size 0).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.EnumName">
+            <summary>Enum name for <c>ByteProperty</c> / <c>EnumProperty</c> (<c>None</c> for a plain byte).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.InnerType">
+            <summary>Inner type for <c>ArrayProperty</c> / <c>SetProperty</c>, key type for <c>MapProperty</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.ValueType">
+            <summary>Value type for <c>MapProperty</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.HasPropertyGuid">
+            <summary>HasPropertyGuid flag.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.PropertyGuid">
+            <summary>Property guid when <see cref="P:ScumStudio.Formats.Properties.PropertyTag.HasPropertyGuid"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.Offset">
+            <summary>Offset of the tag header (its name FName).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.SizeFieldOffset">
+            <summary>Offset of the int32 Size field (tag start + 16), for size fix-ups after an insertion.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.BoolValueOffset">
+            <summary>Offset of the bool byte of a <c>BoolProperty</c> (-1 for other types).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.ValueOffset">
+            <summary>Offset of the value (props.py <c>start</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.EndOffset">
+            <summary>Offset just after the value.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.Value">
+            <summary>Decoded value (<see cref="P:ScumStudio.Formats.Properties.PropertyTag.BoolValue"/> for booleans; <see cref="T:ScumStudio.Formats.Properties.RawValue"/> when not decodable).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyTag.TypeLabel">
+            <summary>Type label like props.fmt: <c>Type [Struct]</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyTag.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PropertyValue">
+            <summary>
+            Base of all decoded property values. <see cref="P:ScumStudio.Formats.Properties.PropertyValue.Offset"/> is the export-relative offset of the value's first byte
+            and <see cref="P:ScumStudio.Formats.Properties.PropertyValue.Size"/> its serialized length, so any value (also array items and struct members) can be
+            patched in place with the same size.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyValue.Offset">
+            <summary>Export-relative offset of the serialized value.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.PropertyValue.Size">
+            <summary>Serialized size in bytes.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PropertyValue.F(System.Single)">
+            <summary>Formats a float the way Python prints it (shortest round-trip form).</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.BoolValue">
+            <summary>BoolProperty value (lives in the tag; also used for bool items of arrays).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.BoolValue.#ctor(System.Boolean)">
+            <summary>BoolProperty value (lives in the tag; also used for bool items of arrays).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.BoolValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.Int8Value">
+            <summary>Int8Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Int8Value.#ctor(System.SByte)">
+            <summary>Int8Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Int8Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.Int16Value">
+            <summary>Int16Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Int16Value.#ctor(System.Int16)">
+            <summary>Int16Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Int16Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.IntValue">
+            <summary>IntProperty (also FrameNumber).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.IntValue.#ctor(System.Int32)">
+            <summary>IntProperty (also FrameNumber).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.IntValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.Int64Value">
+            <summary>Int64Property (also DateTime / Timespan ticks).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Int64Value.#ctor(System.Int64)">
+            <summary>Int64Property (also DateTime / Timespan ticks).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Int64Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.ByteValue">
+            <summary>ByteProperty without enum (and byte items of arrays).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ByteValue.#ctor(System.Byte)">
+            <summary>ByteProperty without enum (and byte items of arrays).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ByteValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.UInt16Value">
+            <summary>UInt16Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.UInt16Value.#ctor(System.UInt16)">
+            <summary>UInt16Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.UInt16Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.UInt32Value">
+            <summary>UInt32Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.UInt32Value.#ctor(System.UInt32)">
+            <summary>UInt32Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.UInt32Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.UInt64Value">
+            <summary>UInt64Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.UInt64Value.#ctor(System.UInt64)">
+            <summary>UInt64Property.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.UInt64Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.FloatValue">
+            <summary>FloatProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.FloatValue.#ctor(System.Single)">
+            <summary>FloatProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.FloatValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.DoubleValue">
+            <summary>DoubleProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DoubleValue.#ctor(System.Double)">
+            <summary>DoubleProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DoubleValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.NameValue">
+            <summary>NameProperty (8 bytes: FName).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.NameValue.#ctor(System.String,ScumStudio.Formats.FNameRef)">
+            <summary>NameProperty (8 bytes: FName).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.NameValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.StrValue">
+            <summary>StrProperty (FString).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.StrValue.#ctor(System.String,System.Boolean)">
+            <summary>StrProperty (FString).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.StrValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.TextValue">
+            <summary>
+            TextProperty (FText). History types None (-1), Base (0) and StringTableEntry (11) are decoded; others keep
+            <see cref="P:ScumStudio.Formats.Properties.TextValue.Raw"/> with the bytes after the history type.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.TextValue.#ctor(System.UInt32,System.SByte)">
+            <summary>
+            TextProperty (FText). History types None (-1), Base (0) and StringTableEntry (11) are decoded; others keep
+            <see cref="P:ScumStudio.Formats.Properties.TextValue.Raw"/> with the bytes after the history type.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.TextValue.Namespace">
+            <summary>Namespace (Base history).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.TextValue.Key">
+            <summary>Key (Base or StringTableEntry history).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.TextValue.SourceString">
+            <summary>Source / culture invariant string.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.TextValue.TableId">
+            <summary>String table id (StringTableEntry history).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.TextValue.Raw">
+            <summary>Undecoded remainder for other history types.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.TextValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.ObjectValue">
+            <summary>
+            ObjectProperty / ClassProperty / InterfaceProperty / WeakObjectProperty: an FPackageIndex and its
+            <c>Pkg.ref</c> description (<c>None</c>, <c>IMP:x</c>, <c>EXP:x</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ObjectValue.#ctor(System.Int32,System.String)">
+            <summary>
+            ObjectProperty / ClassProperty / InterfaceProperty / WeakObjectProperty: an FPackageIndex and its
+            <c>Pkg.ref</c> description (<c>None</c>, <c>IMP:x</c>, <c>EXP:x</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ObjectValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.SoftObjectValue">
+            <summary>SoftObjectProperty / SoftClassProperty / SoftObjectPath struct: FName asset path + FString sub path.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.SoftObjectValue.#ctor(System.String,ScumStudio.Formats.FNameRef,System.String)">
+            <summary>SoftObjectProperty / SoftClassProperty / SoftObjectPath struct: FName asset path + FString sub path.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.SoftObjectValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.EnumValue">
+            <summary>EnumProperty, or ByteProperty with an enum: the enum value FName.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.EnumValue.#ctor(System.String,System.String,ScumStudio.Formats.FNameRef)">
+            <summary>EnumProperty, or ByteProperty with an enum: the enum value FName.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.EnumValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.StructValue">
+            <summary>A struct serialized as tagged properties up to <c>None</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.StructValue.#ctor(System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyTag})">
+            <summary>A struct serialized as tagged properties up to <c>None</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.StructValue.Find(System.String,System.Int32)">
+            <summary>First member with the given name (and array index), or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.StructValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.VectorValue">
+            <summary>Native <c>Vector</c> (3 floats).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.VectorValue.#ctor(System.Single,System.Single,System.Single)">
+            <summary>Native <c>Vector</c> (3 floats).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.VectorValue.ToVector3">
+            <summary>As System.Numerics vector.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.VectorValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.Vector2DValue">
+            <summary>Native <c>Vector2D</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Vector2DValue.#ctor(System.Single,System.Single)">
+            <summary>Native <c>Vector2D</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Vector2DValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.Vector4Value">
+            <summary>Native <c>Vector4</c> or <c>Plane</c> (4 floats).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Vector4Value.#ctor(System.Single,System.Single,System.Single,System.Single)">
+            <summary>Native <c>Vector4</c> or <c>Plane</c> (4 floats).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.Vector4Value.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.RotatorValue">
+            <summary>Native <c>Rotator</c> (pitch, yaw, roll in degrees).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.RotatorValue.#ctor(System.Single,System.Single,System.Single)">
+            <summary>Native <c>Rotator</c> (pitch, yaw, roll in degrees).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.RotatorValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.QuatValue">
+            <summary>Native <c>Quat</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.QuatValue.#ctor(System.Single,System.Single,System.Single,System.Single)">
+            <summary>Native <c>Quat</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.QuatValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.LinearColorValue">
+            <summary>Native <c>LinearColor</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.LinearColorValue.#ctor(System.Single,System.Single,System.Single,System.Single)">
+            <summary>Native <c>LinearColor</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.LinearColorValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.ColorValue">
+            <summary>Native <c>Color</c> (4 bytes, stored B, G, R, A).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ColorValue.#ctor(System.Byte,System.Byte,System.Byte,System.Byte)">
+            <summary>Native <c>Color</c> (4 bytes, stored B, G, R, A).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.ColorValue.Hex">
+            <summary>Raw hex as props.py prints it (b g r a).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ColorValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.GuidValue">
+            <summary>Native <c>Guid</c>, also LazyObjectProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.GuidValue.#ctor(ScumStudio.Formats.FGuid)">
+            <summary>Native <c>Guid</c>, also LazyObjectProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.GuidValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.IntPointValue">
+            <summary>Native <c>IntPoint</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.IntPointValue.#ctor(System.Int32,System.Int32)">
+            <summary>Native <c>IntPoint</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.IntPointValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.IntVectorValue">
+            <summary>Native <c>IntVector</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.IntVectorValue.#ctor(System.Int32,System.Int32,System.Int32)">
+            <summary>Native <c>IntVector</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.IntVectorValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.BoxValue">
+            <summary>Native <c>Box</c> (Min, Max, u8 IsValid) or <c>Box2D</c> (Z components zero).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.BoxValue.#ctor(ScumStudio.Formats.Properties.VectorValue,ScumStudio.Formats.Properties.VectorValue,System.Byte,System.Boolean)">
+            <summary>Native <c>Box</c> (Min, Max, u8 IsValid) or <c>Box2D</c> (Z components zero).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.BoxValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.BoxSphereBoundsValue">
+            <summary>Native <c>BoxSphereBounds</c> (origin, extent, radius).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.BoxSphereBoundsValue.#ctor(ScumStudio.Formats.Properties.VectorValue,ScumStudio.Formats.Properties.VectorValue,System.Single)">
+            <summary>Native <c>BoxSphereBounds</c> (origin, extent, radius).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.BoxSphereBoundsValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.TransformValue">
+            <summary>A natively serialized FTransform (rotation quat, translation, scale = 10 floats).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.TransformValue.#ctor(ScumStudio.Formats.Properties.QuatValue,ScumStudio.Formats.Properties.VectorValue,ScumStudio.Formats.Properties.VectorValue)">
+            <summary>A natively serialized FTransform (rotation quat, translation, scale = 10 floats).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.TransformValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.NativeField">
+            <summary>A named field of a natively serialized struct.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.NativeField.#ctor(System.String,ScumStudio.Formats.Properties.PropertyValue)">
+            <summary>A named field of a natively serialized struct.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.NativeStructValue">
+            <summary>
+            Another natively serialized struct (e.g. <c>RichCurveKey</c>, <c>SkeletalMeshSamplingLODBuiltData</c>,
+            <c>KeyHandleMap</c>), decoded field by field.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.NativeStructValue.#ctor(System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.NativeField})">
+            <summary>
+            Another natively serialized struct (e.g. <c>RichCurveKey</c>, <c>SkeletalMeshSamplingLODBuiltData</c>,
+            <c>KeyHandleMap</c>), decoded field by field.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.NativeStructValue.Item(System.String)">
+            <summary>The field with the given name, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.NativeStructValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.PerPlatformValue">
+            <summary>PerPlatformFloat / PerPlatformInt / PerPlatformBool: cooked flag + default value.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PerPlatformValue.#ctor(System.Boolean,ScumStudio.Formats.Properties.PropertyValue)">
+            <summary>PerPlatformFloat / PerPlatformInt / PerPlatformBool: cooked flag + default value.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.PerPlatformValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.ArrayValue">
+            <summary>ArrayProperty (and natively serialized <c>GameplayTagContainer</c>).</summary>
+            <param name="InnerType">Element property type.</param>
+            <param name="Items">Decoded elements.</param>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ArrayValue.#ctor(System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyValue})">
+            <summary>ArrayProperty (and natively serialized <c>GameplayTagContainer</c>).</summary>
+            <param name="InnerType">Element property type.</param>
+            <param name="Items">Decoded elements.</param>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.ArrayValue.InnerType">
+            <summary>Element property type.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.ArrayValue.Items">
+            <summary>Decoded elements.</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.ArrayValue.StructName">
+            <summary>Element struct name for arrays of structs (from the inner tag).</summary>
+        </member>
+        <member name="P:ScumStudio.Formats.Properties.ArrayValue.InnerTag">
+            <summary>The inner tag of an array of structs (name, size of all items, struct guid).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.ArrayValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.SetValue">
+            <summary>SetProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.SetValue.#ctor(System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyValue},System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyValue})">
+            <summary>SetProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.SetValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.MapEntry">
+            <summary>One key/value pair of a map.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.MapEntry.#ctor(ScumStudio.Formats.Properties.PropertyValue,ScumStudio.Formats.Properties.PropertyValue)">
+            <summary>One key/value pair of a map.</summary>
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.MapValue">
+            <summary>MapProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.MapValue.#ctor(System.String,System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.PropertyValue},System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.MapEntry})">
+            <summary>MapProperty.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.MapValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.DelegateValue">
+            <summary>DelegateProperty (object + function name).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DelegateValue.#ctor(System.Int32,System.String,System.String)">
+            <summary>DelegateProperty (object + function name).</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.DelegateValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.MulticastDelegateValue">
+            <summary>Multicast (inline / sparse) delegate: list of bound delegates.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.MulticastDelegateValue.#ctor(System.Collections.Generic.IReadOnlyList{ScumStudio.Formats.Properties.DelegateValue})">
+            <summary>Multicast (inline / sparse) delegate: list of bound delegates.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.MulticastDelegateValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.FieldPathValue">
+            <summary>FieldPathProperty: path names + resolved owner.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.FieldPathValue.#ctor(System.Collections.Generic.IReadOnlyList{System.String},System.Int32,System.String)">
+            <summary>FieldPathProperty: path names + resolved owner.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.FieldPathValue.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Formats.Properties.RawValue">
+            <summary>Bytes that could not be decoded (unknown type or a layout mismatch); <see cref="P:ScumStudio.Formats.Properties.RawValue.Error"/> says why.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.RawValue.#ctor(System.Byte[],System.String)">
+            <summary>Bytes that could not be decoded (unknown type or a layout mismatch); <see cref="P:ScumStudio.Formats.Properties.RawValue.Error"/> says why.</summary>
+        </member>
+        <member name="M:ScumStudio.Formats.Properties.RawValue.ToString">
+            <inheritdoc />
+        </member>
+    </members>
+</doc>

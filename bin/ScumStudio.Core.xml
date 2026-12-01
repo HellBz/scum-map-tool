@@ -1,0 +1,1902 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>ScumStudio.Core</name>
+    </assembly>
+    <members>
+        <member name="T:ScumStudio.Core.Abstractions.IFileSource">
+            <summary>
+            Read-only access to game files by virtual path, independent of where they live
+            (a loose extracted directory, one or more mounted paks, or a layered combination).
+            </summary>
+            <remarks>
+            Virtual paths use forward slashes, no leading slash, and start at the project root,
+            e.g. <c>SCUM/Content/ConZ_Files/Maps/The_Island/A_0_Outpost.umap</c> or <c>SCUM/AssetRegistry.bin</c>.
+            Lookups are case-insensitive (Unreal paths are). Use <see cref="M:ScumStudio.Core.Abstractions.VirtualPath.Normalize(System.String)"/> to
+            canonicalise user input. Implementations live in ScumStudio.Pak and must be thread-safe for reads.
+            </remarks>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.IFileSource.DisplayName">
+            <summary>Human-readable description for logs and UI (e.g. "3 paks in D:\SCUM\Content\Paks").</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.IFileSource.Exists(System.String)">
+            <summary>True when a file exists at <paramref name="virtualPath"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.IFileSource.TryGetBytes(System.String,System.Byte[]@)">
+            <summary>
+            Reads a whole file. Returns false (and <paramref name="data"/> = null) when it does not exist.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.IFileSource.ReadBytesAsync(System.String,System.Threading.CancellationToken)">
+            <summary>
+            Reads a whole file asynchronously; returns null when it does not exist.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.IFileSource.EnumerateFiles(System.String,System.Boolean)">
+            <summary>
+            Enumerates virtual paths of files under <paramref name="virtualDirectory"/>
+            (empty string = everything). Returned paths are normalised (see <see cref="T:ScumStudio.Core.Abstractions.VirtualPath"/>).
+            </summary>
+            <param name="virtualDirectory">Directory prefix, e.g. <c>SCUM/Content/ConZ_Files/Maps</c>.</param>
+            <param name="recursive">When false only direct children are returned.</param>
+        </member>
+        <member name="T:ScumStudio.Core.Abstractions.IProgressSink">
+            <summary>
+            Receives progress of a long-running operation (pak indexing, level load, export). Cancellation is not part of
+            this contract: long operations take a <see cref="T:System.Threading.CancellationToken"/> next to the sink.
+            </summary>
+            <remarks>
+            Implementations must be thread-safe and cheap; producers may call <see cref="M:ScumStudio.Core.Abstractions.IProgressSink.Report(System.String,System.Int64,System.Int64)"/> from worker threads and
+            many times per second (wrap a UI sink with <see cref="M:ScumStudio.Core.Abstractions.ProgressSink.Throttle(ScumStudio.Core.Abstractions.IProgressSink,System.TimeSpan)"/>). A sink must not throw.
+            </remarks>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.IProgressSink.Report(System.String,System.Int64,System.Int64)">
+            <summary>Reports that <paramref name="current"/> of <paramref name="total"/> units of <paramref name="step"/> are done.</summary>
+            <param name="step">Short human-readable description of the current step (e.g. "Indexing paks").</param>
+            <param name="current">Units completed so far (0..total).</param>
+            <param name="total">Total units for the step; zero or negative means unknown (indeterminate).</param>
+        </member>
+        <member name="T:ScumStudio.Core.Abstractions.ProgressUpdate">
+            <summary>A progress report as a value (for <see cref="T:System.IProgress`1"/> adapters and tests).</summary>
+            <param name="Step">Step description.</param>
+            <param name="Current">Units completed.</param>
+            <param name="Total">Total units; zero or negative means indeterminate.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.ProgressUpdate.#ctor(System.String,System.Int64,System.Int64)">
+            <summary>A progress report as a value (for <see cref="T:System.IProgress`1"/> adapters and tests).</summary>
+            <param name="Step">Step description.</param>
+            <param name="Current">Units completed.</param>
+            <param name="Total">Total units; zero or negative means indeterminate.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressUpdate.Step">
+            <summary>Step description.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressUpdate.Current">
+            <summary>Units completed.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressUpdate.Total">
+            <summary>Total units; zero or negative means indeterminate.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressUpdate.IsIndeterminate">
+            <summary>True when <see cref="P:ScumStudio.Core.Abstractions.ProgressUpdate.Total"/> is unknown.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressUpdate.Fraction">
+            <summary>Completed fraction in [0, 1], or null when indeterminate.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressUpdate.IsComplete">
+            <summary>True when the step is complete (<c>Current &gt;= Total &gt; 0</c>).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Abstractions.ProgressSink">
+            <summary>Factory and helpers for <see cref="T:ScumStudio.Core.Abstractions.IProgressSink"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.ProgressSink.Null">
+            <summary>A sink that ignores every report.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.ProgressSink.Create(System.Action{ScumStudio.Core.Abstractions.ProgressUpdate})">
+            <summary>Creates a sink that forwards every report to <paramref name="onReport"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.ProgressSink.FromProgress(System.IProgress{ScumStudio.Core.Abstractions.ProgressUpdate})">
+            <summary>
+            Adapts an <see cref="T:System.IProgress`1"/>; with <see cref="T:System.Progress`1"/> created on the UI thread this marshals
+            reports to that thread.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.ProgressSink.Throttle(ScumStudio.Core.Abstractions.IProgressSink,System.TimeSpan)">
+            <summary>
+            Wraps <paramref name="inner"/> so it receives at most one report per <paramref name="interval"/>, except that the
+            first report, every change of step and every completed step (<c>current &gt;= total</c>) always pass.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.ProgressSink.ReportIndeterminate(ScumStudio.Core.Abstractions.IProgressSink,System.String)">
+            <summary>Reports <paramref name="step"/> with unknown total.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.ProgressSink.ReportOrThrowIfCancelled(ScumStudio.Core.Abstractions.IProgressSink,System.String,System.Int64,System.Int64,System.Threading.CancellationToken)">
+            <summary>
+            Throws <see cref="T:System.OperationCanceledException"/> when <paramref name="cancellationToken"/> is cancelled, otherwise
+            reports. Convenient as the single per-item call inside a processing loop.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Abstractions.VirtualPath">
+            <summary>
+            Helpers for the virtual paths used by <see cref="T:ScumStudio.Core.Abstractions.IFileSource"/>
+            (forward slashes, no leading slash, case-insensitive).
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Abstractions.VirtualPath.Comparer">
+            <summary>Comparer to use for dictionaries/sets keyed by virtual path.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.Normalize(System.String)">
+            <summary>
+            Canonicalises a path: backslashes become '/', duplicate slashes collapse, leading
+            "./", "/" and trailing "/" are removed. Does not change case.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.Combine(System.String[])">
+            <summary>Joins segments with '/' and normalises the result.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.IsUnder(System.String,System.String)">
+            <summary>
+            True when <paramref name="path"/> equals <paramref name="directory"/> or lies below it
+            (case-insensitive). An empty directory contains everything.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.GetExtension(System.String)">
+            <summary>File extension including the dot (e.g. ".umap"), or empty.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.GetFileName(System.String)">
+            <summary>Last path segment.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.GetDirectory(System.String)">
+            <summary>Parent directory, or empty for a top-level entry.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Abstractions.VirtualPath.ChangeExtension(System.String,System.String)">
+            <summary>
+            Replaces the extension (e.g. ".uasset" to ".uexp"); a null or empty <paramref name="newExtension"/> removes it.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.CoreInfo">
+            <summary>Identification constants for the ScumStudio.Core assembly.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.CoreInfo.Name">
+            <summary>Assembly display name.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.CoreInfo.ProductName">
+            <summary>Product name shown in UIs, logs and the CLI.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.CoreInfo.TargetEngineVersion">
+            <summary>Unreal Engine version of the SCUM cooked content this tool targets.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.CoreInfo.Version">
+            <summary>Informational version of the running build (from the assembly attributes).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.GameInstallKind">
+            <summary>Which SCUM executable an install belongs to.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameInstallKind.Client">
+            <summary>The game client (Steam app 513710, <c>SCUM.exe</c>, WindowsNoEditor cook).</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameInstallKind.DedicatedServer">
+            <summary>The dedicated server (Steam app 3792580, <c>SCUMServer.exe</c>, WindowsServer cook).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.GameInstall">
+            <summary>A SCUM client or dedicated-server installation found by <see cref="T:ScumStudio.Core.Games.GameLocator"/>.</summary>
+            <param name="Kind">Client or dedicated server.</param>
+            <param name="InstallDirectory">Folder containing the <c>SCUM</c> project folder (e.g. <c>...\steamapps\common\SCUM</c>).</param>
+            <param name="PaksDirectory">The <c>SCUM\Content\Paks</c> folder.</param>
+            <param name="ExecutablePath"><c>SCUM\Binaries\Win64\SCUM.exe</c> or <c>SCUMServer.exe</c>, when present.</param>
+            <param name="Source">How it was found, for display (e.g. "Steam library D:\SteamLibrary (appmanifest_513710.acf)").</param>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameInstall.#ctor(ScumStudio.Core.Games.GameInstallKind,System.String,System.String,System.String,System.String)">
+            <summary>A SCUM client or dedicated-server installation found by <see cref="T:ScumStudio.Core.Games.GameLocator"/>.</summary>
+            <param name="Kind">Client or dedicated server.</param>
+            <param name="InstallDirectory">Folder containing the <c>SCUM</c> project folder (e.g. <c>...\steamapps\common\SCUM</c>).</param>
+            <param name="PaksDirectory">The <c>SCUM\Content\Paks</c> folder.</param>
+            <param name="ExecutablePath"><c>SCUM\Binaries\Win64\SCUM.exe</c> or <c>SCUMServer.exe</c>, when present.</param>
+            <param name="Source">How it was found, for display (e.g. "Steam library D:\SteamLibrary (appmanifest_513710.acf)").</param>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameInstall.Kind">
+            <summary>Client or dedicated server.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameInstall.InstallDirectory">
+            <summary>Folder containing the <c>SCUM</c> project folder (e.g. <c>...\steamapps\common\SCUM</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameInstall.PaksDirectory">
+            <summary>The <c>SCUM\Content\Paks</c> folder.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameInstall.ExecutablePath">
+            <summary><c>SCUM\Binaries\Win64\SCUM.exe</c> or <c>SCUMServer.exe</c>, when present.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameInstall.Source">
+            <summary>How it was found, for display (e.g. "Steam library D:\SteamLibrary (appmanifest_513710.acf)").</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameInstall.ModsFolderName">
+            <summary>Name of the mods sub-folder of Paks used by the launcher and the modded server.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameInstall.ModsDirectory">
+            <summary><c>Paks\~mods</c> (may not exist yet).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.GameLocatorOptions">
+            <summary>Options for <see cref="T:ScumStudio.Core.Games.GameLocator"/>; null lists mean "detect automatically".</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameLocatorOptions.SteamRoots">
+            <summary>Steam installation folders to read; null = registry (Windows) plus well-known locations.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameLocatorOptions.ServerSearchRoots">
+            <summary>
+            Folders searched for <c>SCUMServer.exe</c>; null = well-known locations such as <c>C:\SCUMServer</c> on every
+            fixed drive (Windows only).
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameLocatorOptions.ServerSearchDepth">
+            <summary>How many folder levels below each server search root are scanned.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.GameLocatorOptions.ServerSearchMaxDirectories">
+            <summary>Upper bound on folders visited per server search root (keeps a scan of a big drive short).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.GameLocator">
+            <summary>
+            Finds SCUM installations: the client through Steam (registry, <c>libraryfolders.vdf</c>, <c>appmanifest_513710.acf</c>)
+            and dedicated servers through Steam (app 3792580) or by searching folders for <c>SCUMServer.exe</c>.
+            </summary>
+            <remarks>
+            Layouts: client <c>&lt;library&gt;\steamapps\common\SCUM\SCUM\Content\Paks</c> with
+            <c>SCUM\Binaries\Win64\SCUM.exe</c>; server <c>&lt;root&gt;\SCUM\Binaries\Win64\SCUMServer.exe</c> with
+            <c>&lt;root&gt;\SCUM\Content\Paks</c> (e.g. <c>C:\SCUMServer\server</c>). Everything except the default Steam-root
+            discovery is plain file-system logic, testable with fake folder trees on any OS.
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameLocator.ScumAppId">
+            <summary>Steam app id of the SCUM client.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameLocator.ScumServerAppId">
+            <summary>Steam app id of the SCUM dedicated server.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameLocator.ClientExecutableName">
+            <summary>Client executable name.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Games.GameLocator.ServerExecutableName">
+            <summary>Dedicated server executable name.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.#ctor(ScumStudio.Core.Games.GameLocatorOptions,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates a locator.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.GetSteamRoots">
+            <summary>Existing Steam installation folders (configured or detected), de-duplicated.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.GetSteamLibraries">
+            <summary>All Steam libraries of all Steam roots.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FindGame">
+            <summary>The first SCUM client installation found, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FindGames">
+            <summary>Every SCUM client installation found in the Steam libraries.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FindDedicatedServers">
+            <summary>
+            Every SCUM dedicated server found: Steam app 3792580 in the Steam libraries, then <c>SCUMServer.exe</c> below
+            the server search roots.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FindDedicatedServer">
+            <summary>The first dedicated server found, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FindInLibrary(System.String,System.String,ScumStudio.Core.Games.GameInstallKind)">
+            <summary>
+            Looks for a Steam app in one library: reads its app manifest (<c>installdir</c>), falling back for the client to
+            <c>steamapps/common/SCUM</c>. Returns null when absent or when the Paks folder is missing.
+            </summary>
+            <exception cref="T:System.FormatException">The app manifest is malformed.</exception>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FromInstallDirectory(System.String,ScumStudio.Core.Games.GameInstallKind,System.String)">
+            <summary>
+            Builds an install from its root folder (the one containing <c>SCUM/Content/Paks</c>); null when that Paks
+            folder does not exist.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.FindDedicatedServersUnder(System.String,System.Int32,System.Int32)">
+            <summary>
+            Breadth-first search below <paramref name="root"/> for <c>SCUMServer.exe</c> (case-insensitive), skipping
+            <c>Content</c>, <c>Saved</c>, <c>Engine</c>, symbolic links and similar. Each hit is resolved to its Paks folder
+            with <see cref="M:ScumStudio.Core.Games.GameLocator.ResolvePaksFolder(System.String)"/>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.ResolvePaksFolder(System.String)">
+            <summary>
+            Resolves a user-chosen file or folder to a SCUM <c>Content/Paks</c> folder. Accepts the install root, the
+            <c>SCUM</c> project folder, <c>Content</c>, <c>Paks</c>, <c>Paks/~mods</c>, <c>Binaries/Win64</c>, or a file
+            inside any of them (e.g. <c>SCUM.exe</c>, <c>SCUMServer.exe</c>, a <c>.pak</c>). Returns null when none is found
+            within three parent levels.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.ContainsPaks(System.String)">
+            <summary>True when <paramref name="paksFolder"/> exists and contains at least one <c>.pak</c> file.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.DefaultSteamRoots">
+            <summary>
+            Candidate Steam installation folders for this machine: on Windows the registry (<c>HKCU\Software\Valve\Steam
+            SteamPath</c>, <c>HKLM\SOFTWARE\(WOW6432Node\)Valve\Steam InstallPath</c>) and Program Files; on Linux/macOS the
+            usual Steam, Flatpak and Snap locations. Not filtered for existence.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.GameLocator.DefaultServerSearchRoots">
+            <summary>
+            Candidate folders to search for a dedicated server: on Windows <c>SCUMServer</c>, <c>SCUM Server</c>,
+            <c>SCUMDedicatedServer</c> and <c>steamcmd</c> at the root of every fixed drive. Empty elsewhere.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.KeyValuesNode">
+            <summary>
+            A node of Valve's text KeyValues format (VDF/ACF), as used by Steam's <c>libraryfolders.vdf</c> and
+            <c>appmanifest_*.acf</c>. A node is either a leaf (<see cref="P:ScumStudio.Core.Games.KeyValuesNode.Value"/> set) or a section (<see cref="P:ScumStudio.Core.Games.KeyValuesNode.Children"/>).
+            </summary>
+            <remarks>
+            Parser support: quoted and unquoted tokens, escape sequences <c>\\ \" \n \t \r</c>, <c>//</c> comments and
+            platform conditionals such as <c>[$WIN32]</c> (ignored). Key lookups are case-insensitive, as in Steam.
+            </remarks>
+        </member>
+        <member name="M:ScumStudio.Core.Games.KeyValuesNode.#ctor(System.String,System.String,System.Collections.Generic.IReadOnlyList{ScumStudio.Core.Games.KeyValuesNode})">
+            <summary>Creates a node.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.KeyValuesNode.Key">
+            <summary>Key text.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.KeyValuesNode.Value">
+            <summary>Value of a leaf; null for a section.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.KeyValuesNode.Children">
+            <summary>Children of a section (empty for a leaf).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.KeyValuesNode.IsSection">
+            <summary>True for a section (<c>"key" { ... }</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.KeyValuesNode.Child(System.String)">
+            <summary>First child with <paramref name="key"/> (case-insensitive), or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.KeyValuesNode.GetValue(System.String)">
+            <summary>Value of the first leaf child with <paramref name="key"/>, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.KeyValuesNode.Parse(System.String)">
+            <summary>
+            Parses KeyValues text. Returns a synthetic root (empty key) whose children are the top-level entries.
+            </summary>
+            <exception cref="T:System.FormatException">The text is malformed.</exception>
+        </member>
+        <member name="M:ScumStudio.Core.Games.KeyValuesNode.ParseFile(System.String)">
+            <summary>Reads and parses a KeyValues file (UTF-8).</summary>
+            <exception cref="T:System.FormatException">The file is malformed.</exception>
+        </member>
+        <member name="M:ScumStudio.Core.Games.KeyValuesNode.ToString">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Core.Games.SteamAppManifest">
+            <summary>An installed Steam app read from <c>steamapps/appmanifest_&lt;id&gt;.acf</c>.</summary>
+            <param name="AppId">Steam app id.</param>
+            <param name="Name">Display name from the manifest (may be empty).</param>
+            <param name="InstallDirName">The manifest's <c>installdir</c> (folder name under <c>steamapps/common</c>).</param>
+            <param name="LibraryPath">Steam library containing the app.</param>
+            <param name="ManifestPath">Full path of the manifest file.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Games.SteamAppManifest.#ctor(System.String,System.String,System.String,System.String,System.String)">
+            <summary>An installed Steam app read from <c>steamapps/appmanifest_&lt;id&gt;.acf</c>.</summary>
+            <param name="AppId">Steam app id.</param>
+            <param name="Name">Display name from the manifest (may be empty).</param>
+            <param name="InstallDirName">The manifest's <c>installdir</c> (folder name under <c>steamapps/common</c>).</param>
+            <param name="LibraryPath">Steam library containing the app.</param>
+            <param name="ManifestPath">Full path of the manifest file.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamAppManifest.AppId">
+            <summary>Steam app id.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamAppManifest.Name">
+            <summary>Display name from the manifest (may be empty).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamAppManifest.InstallDirName">
+            <summary>The manifest's <c>installdir</c> (folder name under <c>steamapps/common</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamAppManifest.LibraryPath">
+            <summary>Steam library containing the app.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamAppManifest.ManifestPath">
+            <summary>Full path of the manifest file.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamAppManifest.InstallPath">
+            <summary><c>&lt;library&gt;/steamapps/common/&lt;installdir&gt;</c> (may not exist if the app was moved).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.SteamLibraries">
+            <summary>
+            Pure file-system helpers for Steam libraries: <c>libraryfolders.vdf</c> and app manifests. No registry access.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.SteamLibraries.ReadLibraryFolders(System.String,System.Action{System.String,System.Exception})">
+            <summary>
+            Returns the libraries of a Steam installation: <paramref name="steamRoot"/> itself plus every path listed in
+            <c>steamapps/libraryfolders.vdf</c> (current format with <c>"path"</c> entries, and the pre-2021 format with
+            numbered values; <c>config/libraryfolders.vdf</c> is read too). Only existing folders, de-duplicated. Malformed
+            files are skipped and reported through <paramref name="onError"/>.
+            </summary>
+            <param name="steamRoot">Steam installation folder (the one containing <c>steam.exe</c> / <c>steamapps</c>).</param>
+            <param name="onError">Optional callback for unreadable or malformed library files.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Games.SteamLibraries.ReadAppManifest(System.String,System.String)">
+            <summary>
+            Reads <c>&lt;library&gt;/steamapps/appmanifest_&lt;appId&gt;.acf</c>; null when missing or without <c>installdir</c>.
+            </summary>
+            <exception cref="T:System.FormatException">The manifest is malformed.</exception>
+        </member>
+        <member name="P:ScumStudio.Core.Games.SteamLibraries.PathComparer">
+            <summary>Comparer for file-system paths on the current OS.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Games.FileSystemPaths">
+            <summary>Case-tolerant path lookups (Linux file systems are case-sensitive; Steam and UE paths are not).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.FileSystemPaths.ChildDirectory(System.String,System.String[])">
+            <summary>
+            Resolves <paramref name="segments"/> below <paramref name="root"/> as existing directories, matching each segment
+            exactly first and then case-insensitively. Returns null when any segment is missing.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Games.FileSystemPaths.ChildFile(System.String,System.String[])">
+            <summary>
+            Resolves an existing file below <paramref name="root"/>; the last segment is the file name. Returns null when missing.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Geometry.BoundingBox">
+            <summary>
+            Axis-aligned bounding box in Unreal Engine space (centimetres; X forward, Y right, Z up).
+            </summary>
+            <param name="Min">Minimum corner.</param>
+            <param name="Max">Maximum corner.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.BoundingBox.#ctor(System.Numerics.Vector3,System.Numerics.Vector3)">
+            <summary>
+            Axis-aligned bounding box in Unreal Engine space (centimetres; X forward, Y right, Z up).
+            </summary>
+            <param name="Min">Minimum corner.</param>
+            <param name="Max">Maximum corner.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.Min">
+            <summary>Minimum corner.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.Max">
+            <summary>Maximum corner.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.Empty">
+            <summary>
+            The empty box (Min = +inf, Max = -inf). Including any point in it yields a degenerate box at that point.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.IsEmpty">
+            <summary>True when no point has been included (any Min component greater than Max).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.Center">
+            <summary>Centre of the box (undefined for an empty box).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.Size">
+            <summary>Full size along each axis (zero for an empty box).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.BoundingBox.Extent">
+            <summary>Half size along each axis (zero for an empty box).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.BoundingBox.Include(System.Numerics.Vector3)">
+            <summary>Returns the smallest box containing this box and <paramref name="point"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.BoundingBox.Union(ScumStudio.Core.Geometry.BoundingBox)">
+            <summary>Returns the smallest box containing this box and <paramref name="other"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.BoundingBox.Contains(System.Numerics.Vector3)">
+            <summary>True when <paramref name="point"/> lies inside or on the box.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.BoundingBox.FromPositions(System.ReadOnlySpan{System.Single})">
+            <summary>
+            Computes the bounds of a flat xyz position array (length must be a multiple of 3).
+            Returns <see cref="P:ScumStudio.Core.Geometry.BoundingBox.Empty"/> for an empty array.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Geometry.MeshSection">
+            <summary>
+            A draw range of a <see cref="T:ScumStudio.Core.Geometry.MeshData"/> that uses one material.
+            </summary>
+            <param name="MaterialName">Material (or material instance) object path or name; empty when unknown.</param>
+            <param name="FirstIndex">First element in <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/>.</param>
+            <param name="IndexCount">Number of indices (a multiple of 3; triangle list).</param>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.MeshSection.#ctor(System.String,System.Int32,System.Int32)">
+            <summary>
+            A draw range of a <see cref="T:ScumStudio.Core.Geometry.MeshData"/> that uses one material.
+            </summary>
+            <param name="MaterialName">Material (or material instance) object path or name; empty when unknown.</param>
+            <param name="FirstIndex">First element in <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/>.</param>
+            <param name="IndexCount">Number of indices (a multiple of 3; triangle list).</param>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshSection.MaterialName">
+            <summary>Material (or material instance) object path or name; empty when unknown.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshSection.FirstIndex">
+            <summary>First element in <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshSection.IndexCount">
+            <summary>Number of indices (a multiple of 3; triangle list).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshSection.SlotIndex">
+            <summary>The mesh's material slot the section draws with (the index a component's <c>OverrideMaterials</c> replaces), or -1 when unknown.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Geometry.MeshData">
+            <summary>
+            Renderer-neutral triangle mesh extracted from a cooked asset (one LOD).
+            </summary>
+            <remarks>
+            Coordinates are Unreal Engine units (centimetres) and axes (X forward, Y right, Z up, left-handed).
+            All vertex arrays are flat and share the same vertex count <c>N</c>:
+            <see cref="P:ScumStudio.Core.Geometry.MeshData.Positions"/> and <see cref="P:ScumStudio.Core.Geometry.MeshData.Normals"/> hold <c>3N</c> floats (xyz),
+            <see cref="P:ScumStudio.Core.Geometry.MeshData.Uv0"/> holds <c>2N</c> floats (uv), or is empty when the mesh has no UVs.
+            <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/> is a triangle list indexing those vertices.
+            </remarks>
+            <param name="Name">Asset or object name (e.g. <c>SM_Container_01</c>).</param>
+            <param name="Positions">Vertex positions, xyz interleaved.</param>
+            <param name="Normals">Vertex normals, xyz interleaved (unit length); may be empty.</param>
+            <param name="Uv0">First UV channel, uv interleaved; may be empty.</param>
+            <param name="Indices">Triangle-list indices.</param>
+            <param name="Sections">Material sections covering <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/>.</param>
+            <param name="Bounds">Axis-aligned bounds of <see cref="P:ScumStudio.Core.Geometry.MeshData.Positions"/>.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.MeshData.#ctor(System.String,System.Single[],System.Single[],System.Single[],System.UInt32[],ScumStudio.Core.Geometry.MeshSection[],ScumStudio.Core.Geometry.BoundingBox)">
+            <summary>
+            Renderer-neutral triangle mesh extracted from a cooked asset (one LOD).
+            </summary>
+            <remarks>
+            Coordinates are Unreal Engine units (centimetres) and axes (X forward, Y right, Z up, left-handed).
+            All vertex arrays are flat and share the same vertex count <c>N</c>:
+            <see cref="P:ScumStudio.Core.Geometry.MeshData.Positions"/> and <see cref="P:ScumStudio.Core.Geometry.MeshData.Normals"/> hold <c>3N</c> floats (xyz),
+            <see cref="P:ScumStudio.Core.Geometry.MeshData.Uv0"/> holds <c>2N</c> floats (uv), or is empty when the mesh has no UVs.
+            <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/> is a triangle list indexing those vertices.
+            </remarks>
+            <param name="Name">Asset or object name (e.g. <c>SM_Container_01</c>).</param>
+            <param name="Positions">Vertex positions, xyz interleaved.</param>
+            <param name="Normals">Vertex normals, xyz interleaved (unit length); may be empty.</param>
+            <param name="Uv0">First UV channel, uv interleaved; may be empty.</param>
+            <param name="Indices">Triangle-list indices.</param>
+            <param name="Sections">Material sections covering <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/>.</param>
+            <param name="Bounds">Axis-aligned bounds of <see cref="P:ScumStudio.Core.Geometry.MeshData.Positions"/>.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Name">
+            <summary>Asset or object name (e.g. <c>SM_Container_01</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Positions">
+            <summary>Vertex positions, xyz interleaved.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Normals">
+            <summary>Vertex normals, xyz interleaved (unit length); may be empty.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Uv0">
+            <summary>First UV channel, uv interleaved; may be empty.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Indices">
+            <summary>Triangle-list indices.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Sections">
+            <summary>Material sections covering <see cref="P:ScumStudio.Core.Geometry.MeshData.Indices"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.Bounds">
+            <summary>Axis-aligned bounds of <see cref="P:ScumStudio.Core.Geometry.MeshData.Positions"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.VertexCount">
+            <summary>Number of vertices (<c>Positions.Length / 3</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.TriangleCount">
+            <summary>Number of triangles (<c>Indices.Length / 3</c>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Geometry.MeshData.ExtraUvs">
+            <summary>
+            The UV channels after the first (index 0 = UV1), each <c>2N</c> floats like <see cref="P:ScumStudio.Core.Geometry.MeshData.Uv0"/>; empty unless they were
+            asked for (a car's colour mask can be read through UV1: SCUM's <c>M_Car_01</c> 'Color Mask UV Channel').
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.MeshData.Uv(System.Int32)">
+            <summary>UV channel <paramref name="channel"/> (0 = <see cref="P:ScumStudio.Core.Geometry.MeshData.Uv0"/>), or null when the mesh does not carry it.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.MeshData.Create(System.String,System.Single[],System.UInt32[],System.Single[],System.Single[],ScumStudio.Core.Geometry.MeshSection[])">
+            <summary>
+            Creates a mesh and computes <see cref="P:ScumStudio.Core.Geometry.MeshData.Bounds"/> from <paramref name="positions"/>.
+            When <paramref name="sections"/> is null a single unnamed section covering all indices is used.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Geometry.MeshData.Validate">
+            <summary>
+            Checks the structural invariants (array lengths, index range, section ranges).
+            Returns an empty list when the mesh is valid, otherwise human-readable problems.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.IO.AtomicFile">
+            <summary>
+            Crash-safe file replacement: data is written to a temporary file in the same folder, flushed to disk and then
+            renamed over the target, so readers see either the old or the new content, never a torn file.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.IO.AtomicFile.WriteAllBytes(System.String,System.ReadOnlySpan{System.Byte},System.Boolean)">
+            <summary>Atomically replaces <paramref name="path"/> with <paramref name="data"/>.</summary>
+            <param name="path">Target file; its folder is created when missing.</param>
+            <param name="data">New content.</param>
+            <param name="ownerOnly">On Unix, create the file with mode 0600 (owner read/write only). Ignored on Windows,
+            where files under the user profile already inherit a per-user ACL.</param>
+        </member>
+        <member name="M:ScumStudio.Core.IO.AtomicFile.WriteAllBytesAsync(System.String,System.ReadOnlyMemory{System.Byte},System.Boolean,System.Threading.CancellationToken)">
+            <summary>Asynchronously and atomically replaces <paramref name="path"/> with <paramref name="data"/>.</summary>
+            <param name="path">Target file; its folder is created when missing.</param>
+            <param name="data">New content.</param>
+            <param name="ownerOnly">On Unix, create the file with mode 0600; ignored on Windows.</param>
+            <param name="cancellationToken">Cancels before the rename; the target is then unchanged.</param>
+        </member>
+        <member name="M:ScumStudio.Core.IO.AtomicFile.RestrictToOwner(System.String)">
+            <summary>Restricts an existing file to owner read/write (0600) on Unix; no-op on Windows.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Logging.TextWriterLoggerFactory">
+            <summary>
+            Minimal <see cref="T:Microsoft.Extensions.Logging.ILoggerFactory"/> that writes one line per message to a <see cref="T:System.IO.TextWriter"/>
+            (typically <see cref="P:System.Console.Error"/>). Used by the CLI and tests so no logging provider package is needed;
+            the App may plug in its own provider. Library code only depends on <see cref="T:Microsoft.Extensions.Logging.ILogger"/>.
+            </summary>
+            <remarks>
+            Never log secret material (AES keys). Format: <c>HH:mm:ss.fff LVL Category: message</c>.
+            </remarks>
+        </member>
+        <member name="M:ScumStudio.Core.Logging.TextWriterLoggerFactory.#ctor(System.IO.TextWriter,Microsoft.Extensions.Logging.LogLevel)">
+            <summary>Creates a factory writing to <paramref name="writer"/> at or above <paramref name="minimumLevel"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Logging.TextWriterLoggerFactory.CreateLogger(System.String)">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Core.Logging.TextWriterLoggerFactory.AddProvider(Microsoft.Extensions.Logging.ILoggerProvider)">
+            <summary>Not supported: this factory has a single fixed sink. Calls are ignored.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Logging.TextWriterLoggerFactory.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.FQuat">
+            <summary>
+            Unreal Engine 4 <c>FQuat</c>: a rotation quaternion in UE space (X forward, Y right, Z up, left-handed).
+            Serialised in cooked packages as 4 × float32 (X, Y, Z, W), e.g. the rotation part of an <c>FTransform</c>.
+            </summary>
+            <remarks>
+            Multiplication follows UE: <c>A * B</c> applies <c>B</c> first, then <c>A</c> (Hamilton product, identical to
+            <see cref="T:System.Numerics.Quaternion"/> component-wise). <see cref="M:ScumStudio.Core.Mathematics.FQuat.RotateVector(ScumStudio.Core.Mathematics.FVector)"/> computes <c>q v q*</c>.
+            Note that <c>default(FQuat)</c> is all zeros, not <see cref="P:ScumStudio.Core.Mathematics.FQuat.Identity"/>.
+            </remarks>
+            <param name="X">Vector part X.</param>
+            <param name="Y">Vector part Y.</param>
+            <param name="Z">Vector part Z.</param>
+            <param name="W">Scalar part.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.#ctor(System.Single,System.Single,System.Single,System.Single)">
+            <summary>
+            Unreal Engine 4 <c>FQuat</c>: a rotation quaternion in UE space (X forward, Y right, Z up, left-handed).
+            Serialised in cooked packages as 4 × float32 (X, Y, Z, W), e.g. the rotation part of an <c>FTransform</c>.
+            </summary>
+            <remarks>
+            Multiplication follows UE: <c>A * B</c> applies <c>B</c> first, then <c>A</c> (Hamilton product, identical to
+            <see cref="T:System.Numerics.Quaternion"/> component-wise). <see cref="M:ScumStudio.Core.Mathematics.FQuat.RotateVector(ScumStudio.Core.Mathematics.FVector)"/> computes <c>q v q*</c>.
+            Note that <c>default(FQuat)</c> is all zeros, not <see cref="P:ScumStudio.Core.Mathematics.FQuat.Identity"/>.
+            </remarks>
+            <param name="X">Vector part X.</param>
+            <param name="Y">Vector part Y.</param>
+            <param name="Z">Vector part Z.</param>
+            <param name="W">Scalar part.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FQuat.X">
+            <summary>Vector part X.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FQuat.Y">
+            <summary>Vector part Y.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FQuat.Z">
+            <summary>Vector part Z.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FQuat.W">
+            <summary>Scalar part.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FQuat.Identity">
+            <summary>The identity rotation (0, 0, 0, 1).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.FromAxisAngle(ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>
+            Rotation of <paramref name="angleRadians"/> about the unit axis <paramref name="axis"/>
+            (UE <c>FQuat(FVector Axis, float AngleRad)</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.SizeSquared">
+            <summary>Squared norm.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.Size">
+            <summary>Norm.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.IsNormalized">
+            <summary>True when |1 - |q|²| is below <see cref="F:ScumStudio.Core.Mathematics.UeMath.QuatNormalizedThreshold"/> (UE <c>IsNormalized</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.ContainsNaN">
+            <summary>True when any component is NaN or infinite.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.GetNormalized(System.Single)">
+            <summary>
+            Unit-length copy; returns <see cref="P:ScumStudio.Core.Mathematics.FQuat.Identity"/> when the squared norm is below <paramref name="tolerance"/>
+            (UE <c>FQuat::GetNormalized</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.Inverse">
+            <summary>Inverse of a unit quaternion (the conjugate), UE <c>FQuat::Inverse</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.RotateVector(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Rotates <paramref name="v"/>: <c>v' = v + w·T + (q × T)</c> with <c>T = 2 (q × v)</c> (UE <c>RotateVector</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.UnrotateVector(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Rotates <paramref name="v"/> by the inverse rotation (UE <c>UnrotateVector</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.GetForwardVector">
+            <summary>The rotated +X axis.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.GetRightVector">
+            <summary>The rotated +Y axis.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.GetUpVector">
+            <summary>The rotated +Z axis.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.GetAngle">
+            <summary>Rotation angle in radians, in [0, 2π] (UE <c>GetAngle</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.GetRotationAxis">
+            <summary>Unit rotation axis; +X for (near) identity (UE <c>GetRotationAxis</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.AngularDistance(ScumStudio.Core.Mathematics.FQuat)">
+            <summary>Angle in radians between two unit quaternions (UE <c>AngularDistance</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.Rotator">
+            <summary>
+            Converts to Euler angles. Port of UE 4.27 <c>FQuat::Rotator</c>, including the gimbal-lock branches at
+            pitch ±90° (threshold 0.4999995). <c>FMath::FastAsin</c> is replaced by the exact <see cref="M:System.MathF.Asin(System.Single)"/>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.Euler">
+            <summary>Euler vector (X = Roll, Y = Pitch, Z = Yaw, degrees), UE <c>FQuat::Euler</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.MakeFromEuler(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Quaternion from an Euler vector (X = Roll, Y = Pitch, Z = Yaw, degrees), UE <c>FQuat::MakeFromEuler</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.Equals(ScumStudio.Core.Mathematics.FQuat,System.Single)">
+            <summary>
+            True when both quaternions represent the same rotation within <paramref name="tolerance"/> per component,
+            treating q and -q as equal (UE <c>FQuat::Equals</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.Slerp(ScumStudio.Core.Mathematics.FQuat,ScumStudio.Core.Mathematics.FQuat,System.Single)">
+            <summary>
+            Spherical interpolation along the shorter arc, normalised (UE <c>FQuat::Slerp</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.FindBetweenNormals(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>
+            Shortest rotation taking unit vector <paramref name="from"/> to unit vector <paramref name="to"/>
+            (UE <c>FQuat::FindBetweenNormals</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.FindBetweenVectors(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>
+            Shortest rotation taking the direction of <paramref name="from"/> to that of <paramref name="to"/>
+            (UE <c>FQuat::FindBetweenVectors</c>; inputs need not be normalised).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.ToQuaternion">
+            <summary>Returns the same components as a <see cref="T:System.Numerics.Quaternion"/> (no axis conversion; UE space).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.FromQuaternion(System.Numerics.Quaternion)">
+            <summary>Creates a UE quaternion from a <see cref="T:System.Numerics.Quaternion"/> holding UE-space components.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.ToMatrix">
+            <summary>
+            Rotation matrix in UE space, row-vector convention (<c>v' = v * M</c>), equal to UE's
+            <c>FQuatRotationMatrix</c> and to <see cref="M:System.Numerics.Matrix4x4.CreateFromQuaternion(System.Numerics.Quaternion)"/>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.FromMatrix(System.Numerics.Matrix4x4)">
+            <summary>
+            Rotation part of a UE-space row-vector matrix (rows must be orthonormal). Port of UE
+            <c>FQuat::FQuat(const FMatrix&amp;)</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.op_Multiply(ScumStudio.Core.Mathematics.FQuat,ScumStudio.Core.Mathematics.FQuat)">
+            <summary>Composition: applies <paramref name="b"/> first, then <paramref name="a"/> (UE <c>operator*</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.op_Multiply(ScumStudio.Core.Mathematics.FQuat,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Rotates a vector (UE <c>FQuat::operator*(const FVector&amp;)</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FQuat.ToString">
+            <summary>UE-style text, e.g. <c>X=0.000000 Y=0.000000 Z=0.707107 W=0.707107</c>.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.FRotator">
+            <summary>
+            Unreal Engine 4 <c>FRotator</c>: Euler angles in degrees. Serialised in cooked packages as
+            3 × float32 in the order Pitch, Yaw, Roll (e.g. <c>RelativeRotation</c> on a SceneComponent).
+            </summary>
+            <remarks>
+            UE conventions (UE space: X forward, Y right, Z up, left-handed):
+            <list type="bullet">
+            <item><b>Yaw</b> rotates about +Z; positive yaw turns +X towards +Y (yaw 90 maps X to Y).</item>
+            <item><b>Pitch</b> rotates about +Y; positive pitch lifts +X towards +Z (nose up).</item>
+            <item><b>Roll</b> rotates about +X; positive roll turns +Z towards +Y and +Y towards -Z.</item>
+            </list>
+            The combined rotation applies roll first, then pitch, then yaw (<c>FRotationMatrix</c> order).
+            </remarks>
+            <param name="Pitch">Rotation about the right (Y) axis, degrees.</param>
+            <param name="Yaw">Rotation about the up (Z) axis, degrees.</param>
+            <param name="Roll">Rotation about the forward (X) axis, degrees.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.#ctor(System.Single,System.Single,System.Single)">
+            <summary>
+            Unreal Engine 4 <c>FRotator</c>: Euler angles in degrees. Serialised in cooked packages as
+            3 × float32 in the order Pitch, Yaw, Roll (e.g. <c>RelativeRotation</c> on a SceneComponent).
+            </summary>
+            <remarks>
+            UE conventions (UE space: X forward, Y right, Z up, left-handed):
+            <list type="bullet">
+            <item><b>Yaw</b> rotates about +Z; positive yaw turns +X towards +Y (yaw 90 maps X to Y).</item>
+            <item><b>Pitch</b> rotates about +Y; positive pitch lifts +X towards +Z (nose up).</item>
+            <item><b>Roll</b> rotates about +X; positive roll turns +Z towards +Y and +Y towards -Z.</item>
+            </list>
+            The combined rotation applies roll first, then pitch, then yaw (<c>FRotationMatrix</c> order).
+            </remarks>
+            <param name="Pitch">Rotation about the right (Y) axis, degrees.</param>
+            <param name="Yaw">Rotation about the up (Z) axis, degrees.</param>
+            <param name="Roll">Rotation about the forward (X) axis, degrees.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FRotator.Pitch">
+            <summary>Rotation about the right (Y) axis, degrees.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FRotator.Yaw">
+            <summary>Rotation about the up (Z) axis, degrees.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FRotator.Roll">
+            <summary>Rotation about the forward (X) axis, degrees.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FRotator.Zero">
+            <summary>The zero rotation.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.Quaternion">
+            <summary>
+            Converts to a quaternion. Port of UE 4.27 <c>FRotator::Quaternion</c> (non-SIMD path), float precision.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.RotateVector(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Rotates <paramref name="v"/> by this rotation (UE <c>FRotator::RotateVector</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.UnrotateVector(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Rotates <paramref name="v"/> by the inverse of this rotation (UE <c>FRotator::UnrotateVector</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.Vector">
+            <summary>
+            Unit forward direction of this rotation (UE <c>FRotator::Vector</c>): (cos P cos Y, cos P sin Y, sin P).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.GetInverse">
+            <summary>The inverse rotation (UE <c>FRotator::GetInverse</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.GetNormalized">
+            <summary>Each axis wrapped to (-180, 180] (UE <c>FRotator::GetNormalized</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.Clamp">
+            <summary>Each axis wrapped to [0, 360) (UE <c>FRotator::Clamp</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.Euler">
+            <summary>
+            Euler vector as UE's <c>FRotator::Euler</c>: X = Roll, Y = Pitch, Z = Yaw (degrees).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.MakeFromEuler(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Inverse of <see cref="M:ScumStudio.Core.Mathematics.FRotator.Euler"/> (UE <c>FRotator::MakeFromEuler</c>): X = Roll, Y = Pitch, Z = Yaw.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.Equals(ScumStudio.Core.Mathematics.FRotator,System.Single)">
+            <summary>
+            True when every axis differs by at most <paramref name="tolerance"/> degrees after wrapping
+            (port of <c>FRotator::Equals</c>, so 0 and 360 compare equal).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.IsSameOrientation(ScumStudio.Core.Mathematics.FRotator,System.Single)">
+            <summary>
+            True when this rotator and <paramref name="other"/> describe the same orientation within
+            <paramref name="tolerance"/> (compares quaternions, so e.g. (180, 0, 0) equals (0, 180, 180)).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.IsNearlyZero(System.Single)">
+            <summary>True when every wrapped axis is within <paramref name="tolerance"/> of zero.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.ContainsNaN">
+            <summary>True when any component is NaN or infinite.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.op_Addition(ScumStudio.Core.Mathematics.FRotator,ScumStudio.Core.Mathematics.FRotator)">
+            <summary>Component-wise sum (not a rotation composition; use quaternions for that).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.op_Subtraction(ScumStudio.Core.Mathematics.FRotator,ScumStudio.Core.Mathematics.FRotator)">
+            <summary>Component-wise difference.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.op_Multiply(ScumStudio.Core.Mathematics.FRotator,System.Single)">
+            <summary>Component-wise scale.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FRotator.ToString">
+            <summary>UE-style text, e.g. <c>P=0.000 Y=90.000 R=0.000</c> (invariant culture).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.FTransform">
+            <summary>
+            Unreal Engine 4 <c>FTransform</c> (rotation, translation, non-uniform scale) in UE space
+            (centimetres; X forward, Y right, Z up; left-handed).
+            </summary>
+            <remarks>
+            <para>
+            A point is transformed as <c>Rotation.RotateVector(Scale3D * p) + Translation</c>: scale, then rotate, then translate.
+            Composition follows UE: <c>A * B</c> applies <c>A</c> first, then <c>B</c>. For a component attached to a parent,
+            <c>World = Relative * ParentWorld</c>.
+            </para>
+            <para>
+            Native serialisation (e.g. <c>FInstancedStaticMeshInstanceData</c>, bone poses) is 10 × float32:
+            Rotation X, Y, Z, W, Translation X, Y, Z, Scale3D X, Y, Z (see <see cref="M:ScumStudio.Core.Mathematics.FTransform.FromRawFloats(System.ReadOnlySpan{System.Single})"/>).
+            Note that <c>default(FTransform)</c> is all zeros; use <see cref="P:ScumStudio.Core.Mathematics.FTransform.Identity"/>.
+            </para>
+            </remarks>
+            <param name="Rotation">Rotation (should be normalised).</param>
+            <param name="Translation">Translation in centimetres.</param>
+            <param name="Scale3D">Per-axis scale.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.#ctor(ScumStudio.Core.Mathematics.FQuat,ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>
+            Unreal Engine 4 <c>FTransform</c> (rotation, translation, non-uniform scale) in UE space
+            (centimetres; X forward, Y right, Z up; left-handed).
+            </summary>
+            <remarks>
+            <para>
+            A point is transformed as <c>Rotation.RotateVector(Scale3D * p) + Translation</c>: scale, then rotate, then translate.
+            Composition follows UE: <c>A * B</c> applies <c>A</c> first, then <c>B</c>. For a component attached to a parent,
+            <c>World = Relative * ParentWorld</c>.
+            </para>
+            <para>
+            Native serialisation (e.g. <c>FInstancedStaticMeshInstanceData</c>, bone poses) is 10 × float32:
+            Rotation X, Y, Z, W, Translation X, Y, Z, Scale3D X, Y, Z (see <see cref="M:ScumStudio.Core.Mathematics.FTransform.FromRawFloats(System.ReadOnlySpan{System.Single})"/>).
+            Note that <c>default(FTransform)</c> is all zeros; use <see cref="P:ScumStudio.Core.Mathematics.FTransform.Identity"/>.
+            </para>
+            </remarks>
+            <param name="Rotation">Rotation (should be normalised).</param>
+            <param name="Translation">Translation in centimetres.</param>
+            <param name="Scale3D">Per-axis scale.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FTransform.Rotation">
+            <summary>Rotation (should be normalised).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FTransform.Translation">
+            <summary>Translation in centimetres.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FTransform.Scale3D">
+            <summary>Per-axis scale.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Mathematics.FTransform.RawFloatCount">
+            <summary>Number of floats in the native serialised form.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FTransform.Identity">
+            <summary>The identity transform.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.#ctor(ScumStudio.Core.Mathematics.FRotator,ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Creates a transform from a rotator, as a SceneComponent's RelativeRotation/Location/Scale3D.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.#ctor(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Creates a translation-only transform.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.Rotator">
+            <summary>Rotation as Euler angles.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.TransformPosition(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Transforms a point: scale, rotate, translate (UE <c>TransformPosition</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.TransformPositionNoScale(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Transforms a point ignoring scale (UE <c>TransformPositionNoScale</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.TransformVector(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Transforms a direction: scale and rotate, no translation (UE <c>TransformVector</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.TransformVectorNoScale(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Rotates a direction, ignoring scale and translation (UE <c>TransformVectorNoScale</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.InverseTransformPosition(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Inverse of <see cref="M:ScumStudio.Core.Mathematics.FTransform.TransformPosition(ScumStudio.Core.Mathematics.FVector)"/> (UE <c>InverseTransformPosition</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.InverseTransformVector(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Inverse of <see cref="M:ScumStudio.Core.Mathematics.FTransform.TransformVector(ScumStudio.Core.Mathematics.FVector)"/> (UE <c>InverseTransformVector</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.TransformRotation(ScumStudio.Core.Mathematics.FQuat)">
+            <summary>Applies this transform's rotation to <paramref name="rotation"/> (UE <c>TransformRotation</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.InverseTransformRotation(ScumStudio.Core.Mathematics.FQuat)">
+            <summary>Removes this transform's rotation from <paramref name="rotation"/> (UE <c>InverseTransformRotation</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.Inverse">
+            <summary>
+            The inverse transform (UE <c>FTransform::Inverse</c>). Exact for uniform scale; with non-uniform scale and
+            rotation an FTransform cannot represent the true inverse (shear), exactly as in UE.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.GetRelativeTransform(ScumStudio.Core.Mathematics.FTransform)">
+            <summary>
+            Returns the transform <c>R</c> such that <c>R * other == this</c>, i.e. this transform expressed relative to
+            <paramref name="other"/> (UE <c>GetRelativeTransform</c>; e.g. a world transform to a RelativeLocation/Rotation
+            under a parent). Negative scales use UE's matrix path.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.ToMatrixWithScale">
+            <summary>
+            Row-vector matrix in UE space including scale (UE <c>ToMatrixWithScale</c>):
+            <c>Scale * Rotation * Translation</c>, so <c>Vector3.Transform(p, M) == TransformPosition(p)</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.ToMatrixNoScale">
+            <summary>Row-vector matrix in UE space without scale (UE <c>ToMatrixNoScale</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.FromMatrix(System.Numerics.Matrix4x4)">
+            <summary>
+            Decomposes an affine row-vector UE-space matrix (UE <c>FTransform::SetFromMatrix</c>). A negative determinant is
+            represented as a negative X scale.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.FromRawFloats(System.ReadOnlySpan{System.Single})">
+            <summary>
+            Reads the native 10-float layout: rotation XYZW, translation XYZ, scale XYZ.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.WriteRawFloats(System.Span{System.Single})">
+            <summary>Writes the native 10-float layout (see <see cref="M:ScumStudio.Core.Mathematics.FTransform.FromRawFloats(System.ReadOnlySpan{System.Single})"/>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.Equals(ScumStudio.Core.Mathematics.FTransform,System.Single)">
+            <summary>Component-wise comparison within <paramref name="tolerance"/> (q and -q are equal), UE <c>Equals</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.ContainsNaN">
+            <summary>True when any component is NaN or infinite.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.op_Multiply(ScumStudio.Core.Mathematics.FTransform,ScumStudio.Core.Mathematics.FTransform)">
+            <summary>
+            Composition: applies <paramref name="a"/> first, then <paramref name="b"/> (UE <c>FTransform::Multiply</c>);
+            e.g. <c>childWorld = childRelative * parentWorld</c>. Negative scales use UE's matrix path.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.ToString">
+            <summary>UE-style text: translation, rotator and scale.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FTransform.ConstructFromMatrixWithDesiredScale(System.Numerics.Matrix4x4,System.Numerics.Matrix4x4,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Port of UE <c>FTransform::ConstructTransformFromMatrixWithDesiredScale</c>.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.FVector">
+            <summary>
+            Unreal Engine 4 <c>FVector</c>: three single-precision components in UE space
+            (centimetres; X forward, Y right, Z up; left-handed). Serialised in cooked packages as 3 × float32 (X, Y, Z).
+            </summary>
+            <param name="X">Forward component.</param>
+            <param name="Y">Right component.</param>
+            <param name="Z">Up component.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.#ctor(System.Single,System.Single,System.Single)">
+            <summary>
+            Unreal Engine 4 <c>FVector</c>: three single-precision components in UE space
+            (centimetres; X forward, Y right, Z up; left-handed). Serialised in cooked packages as 3 × float32 (X, Y, Z).
+            </summary>
+            <param name="X">Forward component.</param>
+            <param name="Y">Right component.</param>
+            <param name="Z">Up component.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.X">
+            <summary>Forward component.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.Y">
+            <summary>Right component.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.Z">
+            <summary>Up component.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.Zero">
+            <summary>(0, 0, 0).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.One">
+            <summary>(1, 1, 1), the identity scale.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.Forward">
+            <summary>(1, 0, 0): UE forward.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.Right">
+            <summary>(0, 1, 0): UE right.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.FVector.Up">
+            <summary>(0, 0, 1): UE up.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.#ctor(System.Single)">
+            <summary>Creates a vector with all three components set to <paramref name="value"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Size">
+            <summary>Euclidean length.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.SizeSquared">
+            <summary>Squared length.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Size2D">
+            <summary>Length of the XY projection (horizontal distance in UE).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.IsNearlyZero(System.Single)">
+            <summary>True when every component's magnitude is at most <paramref name="tolerance"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.ContainsNaN">
+            <summary>True when any component is NaN or infinite.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.GetSafeNormal(System.Single)">
+            <summary>
+            Unit-length copy, or <see cref="P:ScumStudio.Core.Mathematics.FVector.Zero"/> when the squared length is below <paramref name="tolerance"/>
+            (port of <c>FVector::GetSafeNormal</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Equals(ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>
+            Per-component comparison within <paramref name="tolerance"/> (port of <c>FVector::Equals</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Dot(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Dot product (UE <c>operator|</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Cross(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Cross product (UE <c>operator^</c>; same formula as in right-handed maths).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Distance(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Distance between two points.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Min(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Component-wise minimum.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Max(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Component-wise maximum.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.Lerp(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>Linear interpolation.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.ToVector3">
+            <summary>Returns the same components as a <see cref="T:System.Numerics.Vector3"/> (no axis conversion; still UE space).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.FromVector3(System.Numerics.Vector3)">
+            <summary>Creates a UE vector from a <see cref="T:System.Numerics.Vector3"/> holding UE-space components (no axis conversion).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_Addition(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Sum.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_Subtraction(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Difference.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_UnaryNegation(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Negation.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_Multiply(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Component-wise product (used for scaling by a Scale3D).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_Multiply(ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>Scalar product.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_Multiply(System.Single,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Scalar product.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.op_Division(ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>Scalar division.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.FVector.ToString">
+            <summary>UE-style text, e.g. <c>X=100.000 Y=-50.000 Z=20.000</c> (invariant culture).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.UeMath">
+            <summary>
+            Scalar constants and helpers that mirror Unreal Engine 4.27's <c>FMath</c> / <c>FRotator</c> statics.
+            </summary>
+            <remarks>
+            Unreal Engine space, used by every type in this namespace: units are centimetres, +X is forward, +Y is right,
+            +Z is up, and the frame is left-handed. Rotations are in degrees on <see cref="T:ScumStudio.Core.Mathematics.FRotator"/> and radians elsewhere.
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Mathematics.UeMath.SmallNumber">
+            <summary><c>SMALL_NUMBER</c> (1e-8).</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Mathematics.UeMath.KindaSmallNumber">
+            <summary><c>KINDA_SMALL_NUMBER</c> (1e-4), UE's default comparison tolerance.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Mathematics.UeMath.QuatNormalizedThreshold">
+            <summary><c>THRESH_QUAT_NORMALIZED</c>: a quaternion counts as normalised when |1 - |q|²| is below this.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Mathematics.UeMath.DegreesToRadians">
+            <summary>Degrees to radians factor.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Mathematics.UeMath.RadiansToDegrees">
+            <summary>Radians to degrees factor.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMath.ClampAxis(System.Single)">
+            <summary>
+            Wraps an angle in degrees to [0, 360). Port of <c>FRotator::ClampAxis</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMath.NormalizeAxis(System.Single)">
+            <summary>
+            Wraps an angle in degrees to (-180, 180]. Port of <c>FRotator::NormalizeAxis</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMath.IsNearlyEqual(System.Single,System.Single,System.Single)">
+            <summary>True when <paramref name="a"/> and <paramref name="b"/> differ by at most <paramref name="tolerance"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMath.SafeScaleReciprocal(ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>Component-wise reciprocal that yields 0 for components whose magnitude is at most <paramref name="tolerance"/>
+            (port of <c>FTransform::GetSafeScaleReciprocal</c>).</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.UeMatrix">
+            <summary>
+            <c>FMatrix</c> operations on <see cref="T:System.Numerics.Matrix4x4"/>. Both use the row-vector convention (<c>v' = v * M</c>):
+            rows 1-3 are the transformed X/Y/Z axes and row 4 is the origin, so UE's <c>M[r][c]</c> is <c>M(r+1)(c+1)</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.GetScaledAxis(System.Numerics.Matrix4x4@,System.Int32)">
+            <summary>Row <paramref name="axis"/> (0 = X, 1 = Y, 2 = Z) including scale (UE <c>GetScaledAxis</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.SetAxis(System.Numerics.Matrix4x4@,System.Int32,ScumStudio.Core.Mathematics.FVector)">
+            <summary>Replaces row <paramref name="axis"/> (0 = X, 1 = Y, 2 = Z), UE <c>SetAxis</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.GetOrigin(System.Numerics.Matrix4x4@)">
+            <summary>Translation row (UE <c>GetOrigin</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.RemoveScaling(System.Numerics.Matrix4x4@,System.Single)">
+            <summary>
+            Normalises the three axis rows in place, leaving rows shorter than sqrt(<paramref name="tolerance"/>) untouched
+            (UE <c>FMatrix::RemoveScaling</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.ExtractScaling(System.Numerics.Matrix4x4@,System.Single)">
+            <summary>
+            Returns the per-axis scale and normalises the axis rows in place; zero-length rows give scale 0
+            (UE <c>FMatrix::ExtractScaling</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.InverseOrIdentity(System.Numerics.Matrix4x4@)">
+            <summary>Inverse, or identity when the matrix is singular (UE <c>FMatrix::Inverse</c>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeMatrix.ToQuat(System.Numerics.Matrix4x4@)">
+            <summary>
+            Rotation quaternion of an orthonormal row-vector matrix. Port of UE <c>FQuat::FQuat(const FMatrix&amp;)</c>.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Mathematics.UeToGl">
+            <summary>
+            Converts Unreal Engine space to the right-handed, Y-up world used by the OpenGL renderer.
+            </summary>
+            <remarks>
+            <para><b>Axis mapping</b> (a reflection that swaps Y and Z, so it is its own inverse):</para>
+            <code>
+              UE (left-handed, Z-up, cm)          GL world (right-handed, Y-up)
+              +X  forward                  --&gt;    +X
+              +Y  right                    --&gt;    +Z
+              +Z  up                       --&gt;    +Y
+              gl = (ue.X, ue.Z, ue.Y) * unitScale        ue = (gl.X, gl.Z, gl.Y) / unitScale
+            </code>
+            <para>
+            This is the same (x, y, z) to (x, z, y) swap the glTF/OBJ exporters use (MeshExportOptions.ConvertToYUp), so meshes
+            look identical in the viewport and in exported files. <c>unitScale</c> converts centimetres to render units
+            (1 = keep centimetres, 0.01 = metres) and applies to positions and translations only, never to directions.
+            </para>
+            <para>
+            A camera in the GL world looking along +X with +Y up has +Z on its right, which is exactly where UE's +Y (right)
+            lands, so the image is not mirrored. Because the mapping is a reflection, UE's clockwise front faces become
+            counter-clockwise: keep triangle index order and use GL's default <c>glFrontFace(GL_CCW)</c>. A transform whose
+            scale has an odd number of negative components flips winding again (<see cref="M:ScumStudio.Core.Mathematics.UeToGl.FlipsWinding(ScumStudio.Core.Mathematics.FTransform@)"/>).
+            </para>
+            <para>
+            <b>Matrices</b> are <see cref="T:System.Numerics.Matrix4x4"/> in the row-vector convention (<c>v' = v * M</c>; translation in
+            M41..M43). Their memory layout is exactly what <c>glUniformMatrix4fv(location, 1, transpose: false, ...)</c> expects
+            for a column-vector shader (<c>gl_Position = uProj * uView * uModel * vec4(pos, 1)</c>); on the CPU compose them as
+            <c>model * view * projection</c>.
+            </para>
+            <para>
+            Rotations: conjugating by the reflection maps a UE quaternion (x, y, z, w) to (-x, -z, -y, w) in GL
+            (<see cref="M:ScumStudio.Core.Mathematics.UeToGl.Rotation(ScumStudio.Core.Mathematics.FQuat)"/>).
+            </para>
+            </remarks>
+        </member>
+        <member name="P:ScumStudio.Core.Mathematics.UeToGl.AxisSwap">
+            <summary>
+            The axis-swap matrix P (<c>gl = ue * P</c>, and <c>ue = gl * P</c>; P is its own inverse; determinant -1).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.Point(ScumStudio.Core.Mathematics.FVector,System.Single)">
+            <summary>Converts a UE position (cm) to GL world units.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.Direction(ScumStudio.Core.Mathematics.FVector)">
+            <summary>Converts a UE direction or normal to GL axes (no scaling).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.ToUePoint(System.Numerics.Vector3,System.Single)">
+            <summary>Converts a GL world position back to UE centimetres.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.ToUeDirection(System.Numerics.Vector3)">
+            <summary>Converts a GL direction back to UE axes.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.Rotation(ScumStudio.Core.Mathematics.FQuat)">
+            <summary>
+            Converts a UE rotation to the equivalent GL-world rotation, so that
+            <c>Vector3.Transform(Direction(v), Rotation(q)) == Direction(q.RotateVector(v))</c>.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.ToUeRotation(System.Numerics.Quaternion)">
+            <summary>Inverse of <see cref="M:ScumStudio.Core.Mathematics.UeToGl.Rotation(ScumStudio.Core.Mathematics.FQuat)"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.Matrix(System.Numerics.Matrix4x4@,System.Single)">
+            <summary>
+            Converts a UE-space affine row-vector matrix to a GL-world matrix acting on GL-space vertices
+            (<c>P * M * P</c>, translation multiplied by <paramref name="unitScale"/>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.ModelMatrix(ScumStudio.Core.Mathematics.FTransform@,System.Single)">
+            <summary>
+            Model matrix for vertices that were already converted with <see cref="M:ScumStudio.Core.Mathematics.UeToGl.Point(ScumStudio.Core.Mathematics.FVector,System.Single)"/> (same <paramref name="unitScale"/>),
+            e.g. meshes uploaded in GL axes.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.ModelMatrixForUeVertices(ScumStudio.Core.Mathematics.FTransform@,System.Single)">
+            <summary>
+            Model matrix for vertices still in UE space (raw <c>MeshData.Positions</c> in cm): applies the UE transform,
+            then the axis swap and <paramref name="unitScale"/> (<c>M_ue * P * s</c>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.FlipsWinding(ScumStudio.Core.Mathematics.FTransform@)">
+            <summary>
+            True when <paramref name="transform"/> mirrors geometry (odd number of negative scale components), so the
+            renderer must flip the front-face winding for that draw relative to the default.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.CreateViewMatrix(ScumStudio.Core.Mathematics.FVector,ScumStudio.Core.Mathematics.FRotator,System.Single)">
+            <summary>
+            Right-handed view matrix for a camera placed and oriented in UE terms (e.g. a pawn's location and control
+            rotation): looks along the rotator's forward vector with its up vector up.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Mathematics.UeToGl.CreatePerspectiveGl(System.Single,System.Single,System.Single,System.Single)">
+            <summary>
+            Right-handed OpenGL perspective projection with clip-space depth in [-1, 1] (the classic
+            <c>gluPerspective</c>). <see cref="M:System.Numerics.Matrix4x4.CreatePerspectiveFieldOfView(System.Single,System.Single,System.Single,System.Single)"/> targets Direct3D's [0, 1] depth and
+            is only correct in GL together with <c>glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE)</c>.
+            </summary>
+            <param name="fieldOfViewYRadians">Vertical field of view in radians (0, π).</param>
+            <param name="aspectRatio">Width / height.</param>
+            <param name="nearPlane">Distance to the near plane (&gt; 0).</param>
+            <param name="farPlane">Distance to the far plane (&gt; near).</param>
+        </member>
+        <member name="T:ScumStudio.Core.Security.AesKeyHex">
+            <summary>
+            Validation of a 256-bit AES key typed as hexadecimal text: optional surrounding whitespace, an optional
+            <c>0x</c>/<c>0X</c> prefix, then exactly 64 hex digits.
+            </summary>
+            <remarks>
+            The key is secret. Nothing here puts the key (or any part of it) into an exception, a log line or a
+            <see cref="M:System.Object.ToString"/> result; callers must follow the same rule.
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Security.AesKeyHex.HexDigits">
+            <summary>Number of hex digits in a 256-bit key.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Security.AesKeyHex.KeyBytes">
+            <summary>Number of bytes in a 256-bit key.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Security.AesKeyHex.InvalidKeyMessage">
+            <summary>Message used for invalid input; it never contains the input.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.AesKeyHex.IsValid(System.String)">
+            <summary>True when <paramref name="text"/> is a well-formed 256-bit hex key.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.AesKeyHex.TryNormalize(System.String,System.String@)">
+            <summary>
+            Normalises a key to <c>0x</c> followed by 64 upper-case hex digits (the form CUE4Parse's <c>FAesKey</c> accepts).
+            </summary>
+            <returns>False when <paramref name="text"/> is not a 256-bit hex key; <paramref name="normalized"/> is then null.</returns>
+        </member>
+        <member name="M:ScumStudio.Core.Security.AesKeyHex.Normalize(System.String)">
+            <summary>Like <see cref="M:ScumStudio.Core.Security.AesKeyHex.TryNormalize(System.String,System.String@)"/>, but throws <see cref="T:System.ArgumentException"/> (without echoing the key).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.AesKeyHex.ToBytes(System.String)">
+            <summary>Decodes a normalised key (<c>0x</c> + 64 digits) to its 32 bytes. The caller should zero the result.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.AesKeyHex.FromBytes(System.ReadOnlySpan{System.Byte})">
+            <summary>Encodes 32 key bytes in the normalised form.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Security.ProtectedKeyStore">
+            <summary>
+            Stores the game's AES pak key for the current user, encrypted at rest, in <c>key.bin</c> next to
+            <c>settings.json</c> (see <see cref="T:ScumStudio.Core.Settings.StudioHome"/>).
+            </summary>
+            <remarks>
+            <para>
+            <b>Windows</b>: DPAPI (<see cref="T:System.Security.Cryptography.ProtectedData"/>, <see cref="F:System.Security.Cryptography.DataProtectionScope.CurrentUser"/>) with a random
+            per-install entropy kept in <c>key.entropy</c>; only the same Windows user on the same machine can decrypt.
+            </para>
+            <para>
+            <b>Other OSes</b> (development machines): AES-256-GCM with a random per-user key in <c>key.local</c>, both files
+            created with mode 0600. This protects against other users, not against the same user, and a warning saying the
+            key is "not hardware-protected" is logged.
+            </para>
+            <para>
+            <c>key.bin</c> holds one line <c>&lt;scheme&gt;:&lt;base64&gt;</c>. The key itself never appears in logs,
+            exceptions or <see cref="M:System.Object.ToString"/>. <see cref="M:ScumStudio.Core.Security.ProtectedKeyStore.TryGet(System.String@)"/> returns the normalised form <c>0x</c> + 64
+            upper-case hex digits.
+            </para>
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Security.ProtectedKeyStore.KeyFileName">
+            <summary>File holding the protected key.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Security.ProtectedKeyStore.EntropyFileName">
+            <summary>Windows: file holding the per-install DPAPI entropy.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Security.ProtectedKeyStore.LocalKeyFileName">
+            <summary>Non-Windows: file holding the per-user AES-GCM wrapping key.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Security.ProtectedKeyStore.NotHardwareProtectedWarning">
+            <summary>Text of the warning logged on non-Windows systems.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.ProtectedKeyStore.#ctor(System.String,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates a store in <paramref name="directory"/> (default: <see cref="M:ScumStudio.Core.Settings.StudioHome.GetDirectory"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Security.ProtectedKeyStore.IsOsProtected">
+            <summary>True when the platform protects the key with the OS user credentials (Windows DPAPI).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Security.ProtectedKeyStore.Directory">
+            <summary>Folder holding the key files.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Security.ProtectedKeyStore.KeyFilePath">
+            <summary>Full path of <c>key.bin</c>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Security.ProtectedKeyStore.HasKey">
+            <summary>True when a key file exists (it may still fail to decrypt; use <see cref="M:ScumStudio.Core.Security.ProtectedKeyStore.TryGet(System.String@)"/>).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.ProtectedKeyStore.Set(System.String)">
+            <summary>
+            Validates, encrypts and stores <paramref name="hex"/> (64 hex digits, optional <c>0x</c>), replacing any stored key.
+            </summary>
+            <exception cref="T:System.ArgumentException">The text is not a 256-bit hex key (the message does not contain it).</exception>
+        </member>
+        <member name="M:ScumStudio.Core.Security.ProtectedKeyStore.TryGet(System.String@)">
+            <summary>
+            Reads and decrypts the stored key. Returns false when none is stored or it cannot be decrypted (a warning,
+            without key material, is logged in the latter case).
+            </summary>
+            <param name="hex">The key as <c>0x</c> + 64 upper-case hex digits, or null.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Security.ProtectedKeyStore.Clear">
+            <summary>Deletes the stored key and its protection files. Does nothing when no key is stored.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.ProtectedKeyStore.ReadSecret(System.String)">
+            <summary>Reads a base64 secret file; null when missing or malformed. Tightens permissive Unix modes.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Security.ProtectedKeyStore.LoadOrCreateSecret(System.String)">
+            <summary>Returns the secret in <paramref name="path"/>, creating a random one (mode 0600) when missing or malformed.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.AppSettings">
+            <summary>
+            User settings persisted as <c>settings.json</c> by <see cref="T:ScumStudio.Core.Settings.SettingsStore"/>. Immutable; change with
+            <c>with</c> expressions and save the result.
+            </summary>
+            <remarks>
+            <para>
+            Migration-friendly: <see cref="P:ScumStudio.Core.Settings.AppSettings.Version"/> records the schema; <see cref="T:ScumStudio.Core.Settings.SettingsMigrator"/> upgrades older files
+            before deserialisation, and properties this build does not know (written by a newer ScumStudio) are kept in
+            <see cref="P:ScumStudio.Core.Settings.AppSettings.AdditionalProperties"/> and written back unchanged. Add new properties with safe defaults; bump
+            <see cref="F:ScumStudio.Core.Settings.AppSettings.CurrentVersion"/> and add a migration step only when a property is renamed or reinterpreted.
+            </para>
+            <para>The AES key is never stored here; see <see cref="T:ScumStudio.Core.Security.ProtectedKeyStore"/>.</para>
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.AppSettings.CurrentVersion">
+            <summary>Schema version written by this build.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.AppSettings.MaxRecentProjects">
+            <summary>Maximum number of entries kept in <see cref="P:ScumStudio.Core.Settings.AppSettings.RecentProjects"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.Version">
+            <summary>Schema version of this instance (see <see cref="F:ScumStudio.Core.Settings.AppSettings.CurrentVersion"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.GamePaksFolder">
+            <summary>Game client Paks folder (<c>...\steamapps\common\SCUM\SCUM\Content\Paks</c>); null = not configured.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.ServerPaksFolder">
+            <summary>Dedicated server Paks folder (<c>...\SCUM\Content\Paks</c> next to SCUMServer.exe); null = not configured.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.ClientModsOutputFolder">
+            <summary>Folder that receives built client mod paks (e.g. the launcher's mods folder); null = ask.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.ServerModsOutputFolder">
+            <summary>Folder that receives built server-variant mod paks; null = ask.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.RepakExecutablePath">
+            <summary>Optional user-supplied repak executable used instead of the built-in pak writer.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.UnrealEngineFolder">
+            <summary>Unreal Engine 4.27 folder for Import 3D model (looked in first, before <c>SCUMSTUDIO_UE427</c> and the default); null = not set.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.LastProjectPath">
+            <summary>Project reopened at start-up; null = none.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.RecentProjects">
+            <summary>Recently opened projects, most recent first (at most <see cref="F:ScumStudio.Core.Settings.AppSettings.MaxRecentProjects"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.Ui">
+            <summary>User-interface preferences.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.Mcp">
+            <summary>The built-in MCP server that lets AI assistants drive the editor (off by default).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.ModShareUrl">
+            <summary>Address of the "Share your mod" gallery server; null = this build's default.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.ModShareName">
+            <summary>Name shown with the mods this user shares (no account; names may repeat); null = not set.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.AppSettings.AdditionalProperties">
+            <summary>
+            Properties present in the file but unknown to this build; preserved on save. Not for application use.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.AppSettings.WithRecentProject(System.String)">
+            <summary>
+            Returns a copy with <paramref name="projectPath"/> as <see cref="P:ScumStudio.Core.Settings.AppSettings.LastProjectPath"/> and at the head of
+            <see cref="P:ScumStudio.Core.Settings.AppSettings.RecentProjects"/> (duplicates removed, list capped).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.AppSettings.Equals(ScumStudio.Core.Settings.AppSettings)">
+            <summary>Value equality, comparing <see cref="P:ScumStudio.Core.Settings.AppSettings.RecentProjects"/> and <see cref="P:ScumStudio.Core.Settings.AppSettings.AdditionalProperties"/> by content.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.AppSettings.GetHashCode">
+            <inheritdoc />
+        </member>
+        <member name="T:ScumStudio.Core.Settings.UiTheme">
+            <summary>Colour theme of the editor.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.UiTheme.System">
+            <summary>Follow the operating system.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.UiTheme.Dark">
+            <summary>Dark theme (default).</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.UiTheme.Light">
+            <summary>Light theme.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.UiPreferences">
+            <summary>User-interface preferences stored in <see cref="P:ScumStudio.Core.Settings.AppSettings.Ui"/>.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.Theme">
+            <summary>Colour theme.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.Language">
+            <summary>User-interface language code: <c>en</c> (default), <c>ar</c>, <c>ru</c> or <c>de</c>. Unknown codes show English.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.MainWindow">
+            <summary>Main window placement; null = let the OS decide.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.CameraSpeed">
+            <summary>Viewport fly-camera speed in centimetres per second.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.FieldOfViewDegrees">
+            <summary>Viewport vertical field of view in degrees.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.InvertMouseY">
+            <summary>Invert mouse Y in the viewport.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.ShowGrid">
+            <summary>Show the ground grid.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.ShowStatistics">
+            <summary>Show frame statistics in the viewport.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.TranslationSnap">
+            <summary>Translation snap step in centimetres (0 = off).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.RotationSnapDegrees">
+            <summary>Rotation snap step in degrees (0 = off).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.RenderQuality">
+            <summary>3D view quality: how far levels stream in and objects draw, LOD detail and texture size.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.ClearGrassUnderNewObjects">
+            <summary>New objects (added, pasted, copied, extended, replaced, painted) clear the grass under them in the exported mod.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.NoLootInNewObjects">
+            <summary>New objects (added, pasted, copied) get "No loot inside" in the exported mod (the Map's Add object box).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.TerrainHolesExperimental">
+            <summary>
+            Experimental: the Map's Landscape menu offers the hole tool (a bunker entrance's opening in the ground). It opens the
+            collision only: the game still draws the ground over the hole (no new landscape shaders can be shipped in a pak).
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.DeleteWithCompanions">
+            <summary>
+            A delete takes what belongs to the object with it (its fire, light, smoke and sound at the spot, attached and child
+            actors); off, or with Shift+Delete: the object alone.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.SpawnModels">
+            <summary>
+            Show a spawn place as the object that spawns there (a car, a zombie, a sentry; they glint, so the view keeps
+            drawing); off: as a simple marker shape, lighter on the PC (Discord feature request).
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.AnimateWater">
+            <summary>Animate the sea's waves in the 3D view; off: still water.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.Lighting">
+            <summary>Light and shade the 3D view (sun, sky light, shadows, reflections); off: every surface in its own colour, no shadow pass.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.AntiAliasedFoliage">
+            <summary>
+            Smooth edges and steady leaves and grass in the 3D view (4 samples a pixel, masked leaves cut by coverage; owner: "no
+            shimmering/noise in the trees"). Off: one sample, the previous look, lighter on the PC.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.SmoothCamera">
+            <summary>
+            Smooth camera on the Map (owner: "camera motion is not smooth like the game"): each frame moves the camera by the
+            average frame time and turns it by the mouse moves eased over about two frames. Off: the raw frame time and moves.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.SteadyFoliage">
+            <summary>
+            Steady trees and bushes while the Map's camera moves (owner: foliage "shimmers" in motion): each frame is blended
+            with the last one where the camera saw it, as the game's temporal anti-aliasing does; a view at rest is drawn as is.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.NearClipCentimetres">
+            <summary>
+            How close to the camera the Map still draws, in centimetres (Settings › Near clip, Ctrl+Shift+N on the Map; F15,
+            seviscache: "the camera clips the mesh" in tight rooms). 1 to 100; 10 by default.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.RenderDistanceSectors">
+            <summary>
+            How many map sectors around the camera the game's far view reaches in whole-island mode (1-4): its far models are
+            drawn that far; the levels close by stream in full detail as before. Values outside are clamped.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.UiPreferences.SmoothFrames">
+            <summary>
+            Keep the 3D view near 60 fps: while frames take too long it draws less (foliage distance first, then shadows, small
+            objects and the far view) and brings it back when there is room (owner: "smooth like the game").
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.RenderQuality">
+            <summary>3D view quality presets (faster on weaker PCs, more detail on strong ones).</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.RenderQuality.Performance">
+            <summary>Fastest: levels within 200 m, objects to 300 m, coarse LODs, small textures.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.RenderQuality.Balanced">
+            <summary>Default: levels within 300 m, objects to 600 m.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.RenderQuality.High">
+            <summary>Levels within 600 m, objects to 1.5 km, full LODs, 1024 px textures.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.RenderQuality.Ultra">
+            <summary>
+            Levels within 1 km; trees, grass and instanced objects to the game's own cull distances, other objects to the edge of
+            the loaded levels; finer LODs than the game picks.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.RenderQuality.GameLike">
+            <summary>
+            Levels within 1 km drawn as the game decides: its cull distances and LOD screen sizes (no bias), objects down to one
+            pixel. Last, so saved choices keep their meaning.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.McpServerSettings">
+            <summary>
+            Settings of the built-in MCP (Model Context Protocol) server stored in <see cref="P:ScumStudio.Core.Settings.AppSettings.Mcp"/>. The server only
+            listens on 127.0.0.1 and requires <see cref="P:ScumStudio.Core.Settings.McpServerSettings.Token"/> as a bearer token; it never exposes the AES key.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.McpServerSettings.DefaultPort">
+            <summary>Default TCP port.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.McpServerSettings.Enabled">
+            <summary>Start the server with the editor.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.McpServerSettings.Port">
+            <summary>TCP port on 127.0.0.1.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.McpServerSettings.Token">
+            <summary>Bearer token clients must send; null until the server is first enabled.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.WindowPlacement">
+            <summary>Saved window position and size in device-independent pixels.</summary>
+            <param name="X">Left edge.</param>
+            <param name="Y">Top edge.</param>
+            <param name="Width">Width.</param>
+            <param name="Height">Height.</param>
+            <param name="IsMaximized">True when the window was maximised.</param>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.WindowPlacement.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Boolean)">
+            <summary>Saved window position and size in device-independent pixels.</summary>
+            <param name="X">Left edge.</param>
+            <param name="Y">Top edge.</param>
+            <param name="Width">Width.</param>
+            <param name="Height">Height.</param>
+            <param name="IsMaximized">True when the window was maximised.</param>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.WindowPlacement.X">
+            <summary>Left edge.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.WindowPlacement.Y">
+            <summary>Top edge.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.WindowPlacement.Width">
+            <summary>Width.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.WindowPlacement.Height">
+            <summary>Height.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.WindowPlacement.IsMaximized">
+            <summary>True when the window was maximised.</summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.SettingsMigrator">
+            <summary>
+            Upgrades the JSON of an older <c>settings.json</c> to <see cref="F:ScumStudio.Core.Settings.AppSettings.CurrentVersion"/> before it is
+            deserialised. Each step transforms version N to N+1 on the raw JSON object, so renamed properties survive.
+            </summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.SettingsMigrator.VersionProperty">
+            <summary>Name of the schema version property in the JSON file.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsMigrator.ReadVersion(System.Text.Json.Nodes.JsonObject)">
+            <summary>
+            Reads the schema version of <paramref name="root"/>; a missing or non-numeric version counts as 0 (a
+            hand-written or pre-release file).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsMigrator.Migrate(System.Text.Json.Nodes.JsonObject,Microsoft.Extensions.Logging.ILogger)">
+            <summary>
+            Migrates <paramref name="root"/> in place. Returns the version the file had before migration. Files from a
+            newer build are left unchanged (their unknown properties are preserved by <see cref="P:ScumStudio.Core.Settings.AppSettings.AdditionalProperties"/>).
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsMigrator.MigrateV0ToV1(System.Text.Json.Nodes.JsonObject)">
+            <summary>
+            v0 to v1: renames the pre-release keys <c>paksFolder</c> to <c>gamePaksFolder</c>, <c>serverPaks</c> to
+            <c>serverPaksFolder</c> and <c>modsFolder</c> to <c>clientModsOutputFolder</c> (existing new keys win).
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.SettingsStore">
+            <summary>
+            Loads and saves <see cref="T:ScumStudio.Core.Settings.AppSettings"/> as indented camelCase JSON in <c>settings.json</c> under
+            <see cref="M:ScumStudio.Core.Settings.StudioHome.GetDirectory"/> (or an explicit folder).
+            </summary>
+            <remarks>
+            Saving is atomic (temporary file + rename). Loading never throws for content problems: a missing file yields
+            defaults; an unreadable or corrupt file is renamed to <c>settings.json.corrupt-&lt;timestamp&gt;</c>, a warning is
+            logged and defaults are returned. Instances are thread-safe.
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.SettingsStore.FileName">
+            <summary>File name of the settings file.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.#ctor(System.String,Microsoft.Extensions.Logging.ILogger)">
+            <summary>Creates a store for <paramref name="directory"/> (default: <see cref="M:ScumStudio.Core.Settings.StudioHome.GetDirectory"/>).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.SettingsStore.JsonOptions">
+            <summary>JSON options used for the settings file (camelCase, indented, enums as strings, comments allowed).</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.SettingsStore.Directory">
+            <summary>Folder containing the settings file.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Settings.SettingsStore.FilePath">
+            <summary>Full path of <c>settings.json</c>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.Load">
+            <summary>Loads the settings (see remarks for error handling).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.LoadAsync(System.Threading.CancellationToken)">
+            <summary>Loads the settings asynchronously (see remarks for error handling).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.Save(ScumStudio.Core.Settings.AppSettings)">
+            <summary>Atomically writes <paramref name="settings"/> to <see cref="P:ScumStudio.Core.Settings.SettingsStore.FilePath"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.SaveAsync(ScumStudio.Core.Settings.AppSettings,System.Threading.CancellationToken)">
+            <summary>Atomically writes <paramref name="settings"/> to <see cref="P:ScumStudio.Core.Settings.SettingsStore.FilePath"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.Update(System.Func{ScumStudio.Core.Settings.AppSettings,ScumStudio.Core.Settings.AppSettings})">
+            <summary>Loads, applies <paramref name="change"/> and saves; returns the saved settings.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.Serialize(ScumStudio.Core.Settings.AppSettings)">
+            <summary>Serialises settings to the UTF-8 JSON written by <see cref="M:ScumStudio.Core.Settings.SettingsStore.Save(ScumStudio.Core.Settings.AppSettings)"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.SettingsStore.Deserialize(System.ReadOnlySpan{System.Byte},Microsoft.Extensions.Logging.ILogger)">
+            <summary>
+            Parses settings JSON, migrating older schema versions. Throws <see cref="T:System.Text.Json.JsonException"/> on malformed content.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Settings.StudioHome">
+            <summary>
+            Locates the per-user data folder that holds <c>settings.json</c> and the protected AES key.
+            </summary>
+            <remarks>
+            Default: <c>Environment.SpecialFolder.LocalApplicationData/ScumStudio</c>
+            (Windows <c>%LOCALAPPDATA%\ScumStudio</c>, Linux <c>~/.local/share/ScumStudio</c>, macOS
+            <c>~/Library/Application Support/ScumStudio</c>). The environment variable <see cref="F:ScumStudio.Core.Settings.StudioHome.EnvironmentVariable"/>
+            overrides it (tests, portable installs).
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.StudioHome.EnvironmentVariable">
+            <summary>Environment variable that overrides the data folder.</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Settings.StudioHome.FolderName">
+            <summary>Folder name below LocalApplicationData.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.StudioHome.GetDirectory">
+            <summary>
+            Returns the data folder (absolute; not created). Uses <see cref="F:ScumStudio.Core.Settings.StudioHome.EnvironmentVariable"/> when set, otherwise
+            LocalApplicationData, falling back to the user profile when the OS reports no LocalApplicationData.
+            </summary>
+            <exception cref="T:System.InvalidOperationException">Neither the override nor any per-user folder is available.</exception>
+        </member>
+        <member name="M:ScumStudio.Core.Settings.StudioHome.EnsureDirectory(System.String)">
+            <summary>
+            Creates <paramref name="directory"/> if needed. On Unix a newly created folder gets owner-only permissions
+            (0700); existing folders are left as they are.
+            </summary>
+        </member>
+        <member name="T:ScumStudio.Core.Sharing.ModeratorKey">
+            <summary>
+            The mod gallery's moderator key (owner: remove bad uploads "with a private key file that lives only on his PC"): an
+            ECDSA P-256 private key in <c>moderator.key</c> (PKCS#8 PEM). A removal is signed with it; the Worker holds only the
+            public key, so neither the app nor the Worker carries anything that can remove a mod. The key bytes are never logged,
+            printed or returned.
+            </summary>
+            <remarks>
+            A signature covers <see cref="M:ScumStudio.Core.Sharing.ModeratorKey.Canonical(System.String,System.String,System.Int64,System.String)"/> (method, URL path, Unix time, a random nonce) and is SHA-256 ECDSA in the
+            IEEE P1363 form (r‖s, 64 bytes), the form WebCrypto's <c>verify</c> takes. The Worker refuses a time more than five
+            minutes off and a nonce it has seen, so a captured removal cannot be sent again.
+            </remarks>
+        </member>
+        <member name="F:ScumStudio.Core.Sharing.ModeratorKey.PathVariable">
+            <summary>Environment variable with another key file path (tests, a second PC of the owner).</summary>
+        </member>
+        <member name="F:ScumStudio.Core.Sharing.ModeratorKey.FileName">
+            <summary>The key file's name.</summary>
+        </member>
+        <member name="P:ScumStudio.Core.Sharing.ModeratorKey.DefaultPath">
+            <summary>
+            Where the key is looked for: <see cref="F:ScumStudio.Core.Sharing.ModeratorKey.PathVariable"/> when set, else <c>Desktop\ScumStudio-ModShare\moderator.key</c>.
+            </summary>
+        </member>
+        <member name="P:ScumStudio.Core.Sharing.ModeratorKey.PublicSpkiBase64">
+            <summary>The public half (SubjectPublicKeyInfo, Base64), the value the Worker's <c>MODERATOR_PUBLIC_KEY</c> holds.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.TryLoad(System.String)">
+            <summary>The key at <paramref name="path"/> (default <see cref="P:ScumStudio.Core.Sharing.ModeratorKey.DefaultPath"/>), or null when there is none, it cannot be read, or it is not a P-256 private key.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.Generate">
+            <summary>A new key pair: the private key as PKCS#8 PEM and the public key as SubjectPublicKeyInfo Base64.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.GenerateFile(System.String,System.Boolean)">
+            <summary>
+            Writes a new key to <paramref name="path"/> and returns its public key. An existing file is kept (IOException)
+            unless <paramref name="overwrite"/>: replacing it locks the owner out until the Worker gets the new public key.
+            </summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.Canonical(System.String,System.String,System.Int64,System.String)">
+            <summary>The signed text: <c>METHOD\nPATH\nUNIX-SECONDS\nNONCE</c>, with the method upper case and the URL path without a query.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.Sign(System.String,System.String,System.DateTimeOffset)">
+            <summary>Signs a request: the time, a fresh nonce (16 random bytes, Base64url) and the P1363 signature (Base64).</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.Verify(System.String,System.String,System.String)">
+            <summary>True when <paramref name="signatureBase64"/> is a 64-byte P1363 signature of <paramref name="canonical"/> by the P-256 key <paramref name="publicSpkiBase64"/>.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.Dispose">
+            <inheritdoc />
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.FromPem(System.String)">
+            <summary>A P-256 private key from PEM text, or null.</summary>
+        </member>
+        <member name="M:ScumStudio.Core.Sharing.ModeratorKey.IsP256(System.Security.Cryptography.ECDsa)">
+            <summary>A P-256 key exports the 91-byte SubjectPublicKeyInfo that starts with id-ecPublicKey and prime256v1.</summary>
+        </member>
+    </members>
+</doc>
