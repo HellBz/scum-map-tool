@@ -1,0 +1,441 @@
+# SCUM-Map-Server: leaflet-viewer + render-jobs fuer scum_map.py
+#   python map_server.py [port]   (default 27721)
+import http.server, json, os, subprocess, sys, threading, time, re
+sys.stdout.reconfigure(line_buffering=True)
+
+BASE  = os.path.dirname(os.path.abspath(__file__))
+MAPS  = os.path.join(BASE, 'maps')
+PORT  = int(sys.argv[1]) if len(sys.argv) > 1 else 27721
+os.makedirs(MAPS, exist_ok=True)
+jobs = {}
+
+def list_maps():
+    out = []
+    for d in sorted(os.listdir(MAPS)):
+        mj = os.path.join(MAPS, d, 'meta.json')
+        if os.path.exists(mj):
+            m = json.load(open(mj)); m['name'] = d; out.append(m)
+    return out
+
+PAGE = """<!doctype html><html><head>
+<meta charset="utf-8"><title>SCUM Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+html,body,#map{height:100%;margin:0;background:#111}
+.hud{position:absolute;z-index:1000;top:10px;left:50px;background:#000c;color:#fff;
+     padding:8px 10px;border-radius:6px;font:13px monospace;line-height:1.6}
+.hud select,.hud button,.hud input{background:#222;color:#fff;border:1px solid #555;
+     border-radius:4px;padding:3px 6px;font:12px monospace}
+.hud button{cursor:pointer}
+#job{position:absolute;z-index:1000;bottom:10px;left:50px;background:#000c;color:#8f8;
+     padding:6px 10px;border-radius:6px;font:12px monospace;white-space:pre;display:none}
+</style></head><body>
+<div id="map"></div>
+<div class="hud">
+  Karte: <select id="sel"></select><br>
+  Gebiet: <span id="area">Rechteck ziehen (Shift+Drag)</span><br>
+  <label><input type="checkbox" id="trees"> B&auml;ume weg</label>
+  <label><input type="checkbox" id="hq" checked> HQ 4x</label>
+  <button id="go">Rendern</button>
+  <a href="/island" style="color:#8cf">Insel-Status</a>
+</div>
+<div id="job"></div>
+<script>
+let layer=null, meta=null, sel=null;
+const map=L.map('map',{crs:L.CRS.Simple,minZoom:-3,maxZoom:8,zoomSnap:0.25,attributionControl:false});
+const jd=document.getElementById('job');
+function loadMap(name){
+  fetch('/api/meta?name='+name).then(r=>r.json()).then(m=>{
+    meta=m; if(layer)map.removeLayer(layer);
+    const S=Math.pow(2,m.maxzoom);          // zoom maxzoom = 1:1 pixel
+    const b=[[-m.height/S,0],[0,m.width/S]];
+    layer=L.imageOverlay('/api/img?name='+name,b).addTo(map);   // platzhalter falls keine tiles
+    if(m.tiles){ map.removeLayer(layer);
+      layer=L.tileLayer('/tiles/'+name+'/{z}/{x}/{y}.png',{maxNativeZoom:m.maxzoom,
+        minNativeZoom:0,bounds:b,noWrap:true}).addTo(map);}
+    map.fitBounds(b);
+  });
+}
+fetch('/api/maps').then(r=>r.json()).then(ms=>{
+  const s=document.getElementById('sel');
+  ms.forEach(m=>{const o=document.createElement('option');o.value=o.textContent=m.name;s.append(o)});
+  if(ms.length){s.value=ms[ms.length-1].name;loadMap(s.value)}
+  s.onchange=()=>loadMap(s.value);
+});
+// rechteck-auswahl: shift+drag
+let drag=null;
+map.on('mousedown',e=>{if(!e.originalEvent.shiftKey||!meta)return;drag=e.latlng;
+  if(sel)map.removeLayer(sel);map.dragging.disable()});
+map.on('mousemove',e=>{
+  if(drag){if(sel)map.removeLayer(sel);sel=L.rectangle([drag,e.latlng],
+    {color:'#0f0',weight:1}).addTo(map);
+    const a=ue(drag),b=ue(e.latlng);
+    document.getElementById('area').textContent=
+      `X ${Math.min(a[0],b[0]).toFixed(0)}..${Math.max(a[0],b[0]).toFixed(0)}  `+
+      `Y ${Math.min(a[1],b[1]).toFixed(0)}..${Math.max(a[1],b[1]).toFixed(0)}  `+
+      `(${Math.abs(a[0]-b[0])/100|0}x${Math.abs(a[1]-b[1])/100|0} m)`;
+  }});
+map.on('mouseup',()=>{if(drag){drag=null;map.dragging.enable()}});
+function ue(latlng){ // bildpx = coord * 2^maxzoom; bild ist 180° gedreht: px-> -x, py-> -y
+  const S=Math.pow(2,meta.maxzoom);
+  const px=latlng.lng*S, py=-latlng.lat*S;
+  return [Number(meta.ue_cx)-(px-meta.width/2)*Number(meta.m_per_px)*100,
+          Number(meta.ue_cy)+(meta.height/2-py)*Number(meta.m_per_px)*100];
+}
+document.getElementById('go').onclick=()=>{
+  if(!sel||!meta){alert('erst gebiet waehlen');return}
+  const a=ue(sel.getBounds().getNorthEast()),b=ue(sel.getBounds().getSouthWest());
+  const cx=(a[0]+b[0])/2, cy=(a[1]+b[1])/2;
+  const w=Math.abs(a[0]-b[0])/100, h=Math.abs(a[1]-b[1])/100;
+  jd.style.display='block'; jd.textContent='render startet...';
+  fetch('/api/render',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({cx,cy,w,h,no_instances:document.getElementById('trees').checked,
+      samples:document.getElementById('hq').checked?4:1,
+      name:document.getElementById('sel').value+'_r'+Date.now()%10000})})
+    .then(r=>r.json()).then(j=>poll(j.job));
+};
+function poll(id){
+  fetch('/api/job?id='+id).then(r=>r.json()).then(j=>{
+    const done=(j.log.match(/\[\d+,\d+\]/g)||[]).length;
+    const m=j.log.match(/raster (\d+)x(\d+)/);
+    const total=m?(+m[1])*(+m[2]):0;
+    let phase='warte...';
+    if(/fehlgeschlagen|FEHLER|EXCEPTION/.test(j.log)) phase='FEHLER';
+    else if(/tile-pyramide/.test(j.log)) phase='tiles bauen';
+    else if(/tiffs positioniert|enblend/.test(j.log)) phase='enblend stitch';
+    else if(done>0) phase='rendern';
+    const pct=total?`  ${done}/${total} kacheln`:'';
+    jd.textContent=`${phase}${pct}\n`+j.log.slice(-400);
+    if(j.done){jd.textContent+='\\nFERTIG: '+j.name;
+      const s=document.getElementById('sel');const o=document.createElement('option');
+      o.value=o.textContent=j.name;s.append(o);s.value=j.name;loadMap(j.name)}
+    else setTimeout(()=>poll(id),2000)});
+}
+</script></body></html>"""
+
+ISLAND_PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<title>Insel-Status</title>
+<style>
+body{background:#111;color:#eee;font:13px monospace;margin:14px}
+#row{display:flex;gap:16px;align-items:flex-start}
+#grid{display:grid;gap:2px;margin:10px 0;width:min(36vh,34vw);flex-shrink:0;
+      grid-template-columns:repeat(10,1fr)}
+.b{aspect-ratio:1;border-radius:2px;background:#333;display:flex;
+   align-items:center;justify-content:center;font-size:.7vw;cursor:pointer}
+.b.done{background:#2a5}
+.b.cur{background:#eb4;animation:b 1s infinite alternate}   /* auto-render (shard) */
+.b.forced{background:#4af;animation:f 1s infinite alternate} /* force-klick */
+@keyframes b{to{background:#a80}}
+@keyframes f{to{background:#249}}
+#mapc{position:relative;width:min(72vh,60vw);border:1px solid #444;
+      background:#20566e;overflow:hidden}
+#mapc img{display:block;position:absolute}
+h1{font-size:15px}
+</style></head><body>
+<h1>Insel-Render Status <a href="/" style="color:#8cf">(Karte)</a>
+<a href="/insel" style="color:#8f8">&gt;&gt; Insel-Karte (zoombar)</a></h1>
+<div id="stat">lade...</div>
+<div id="row"><div id="grid"></div><div id="mapc"></div></div>
+<script>
+let lay=null,cells={};
+function paint(s){
+  const done=new Set(s.done||[]),forced=new Set(s.forced||[]),
+        curs=new Set((s.current||[]).map(c=>
+          String(c[0]).padStart(2,'0')+'_'+String(c[1]).padStart(2,'0'))),
+        cur=[...curs].join(' ');
+  document.getElementById('stat').textContent=
+    `${done.size}/${s.total} bloecke  |  zuletzt: ${s.updated||'-'}`+
+    (cur?`  |  render gerade: ${cur}`:'')+
+    '  |  gelb=auto  blau=force  |  klick=force-load';
+  // raster links: einmal bauen, dann nur klassen/icons
+  const g=document.getElementById('grid');
+  if(!Object.keys(cells).length){
+    const LET=['Z','A','B','C','D'];
+    for(let by=s.nby-1;by>=0;by--)for(let bx=s.nbx-1;bx>=0;bx--){
+      const id=`${String(bx).padStart(2,'0')}_${String(by).padStart(2,'0')}`;
+      const sec=LET[by>>1]+(bx>>1);   // 2x2 bloecke = 1 scum-sektor
+      const d=document.createElement('div');
+      d.title=`sektor ${sec}  |  block ${id}`;
+      d.onclick=()=>{
+        if(d.dataset.done) location='/blocks/'+id+'.png';
+        else { d.className='b forced'; d.textContent='⚡';
+               fetch('/force?b='+id); }
+      };
+      g.append(d); cells[id]=d;
+    }
+  }
+  for(const [id,d] of Object.entries(cells)){
+    const isDone=done.has(id);
+    d.dataset.done=isDone?'1':'';
+    d.className='b'+(isDone?' done':'')+
+      (forced.has(id)?' forced':(curs.has(id)?' cur':''));
+    d.textContent=isDone?'':(forced.has(id)?'⚡':(curs.has(id)?'⟳':'✕'));
+  }
+  // karte rechts: nur fertige bloecke als bild
+  const mc=document.getElementById('mapc');
+  mc.style.aspectRatio=(lay.w||1)+'/'+(lay.h||1);
+  for(const [name,[ax,ay,bw,bh]] of Object.entries(lay.blocks||{})){
+    if(!done.has(name) || document.getElementById('bm_'+name)) continue;
+    const im=document.createElement('img');
+    im.id='bm_'+name; im.loading='lazy';
+    im.src='/blocks_low/'+name+'.jpg';
+    im.style.cssText=`left:${ax/lay.w*100}%;top:${ay/lay.h*100}%;`+
+      `width:${bw/lay.w*100}%`;
+    im.onclick=()=>location='/blocks/'+name+'.png';
+    mc.append(im);
+  }
+}
+function poll(){
+  Promise.all([
+    fetch('/island_status').then(r=>r.json()),
+    fetch('/api/ilayout').then(r=>r.json())
+  ]).then(([s,l])=>{lay=l; if(s.total) paint(s);
+    else document.getElementById('stat').textContent='kein lauf';})
+   .catch(()=>{});
+}
+poll(); setInterval(poll, 5000);
+</script></body></html>"""
+
+INSEL_PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<title>SCUM Insel</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+html,body,#map{height:100%;margin:0;background:#0a0f14}
+.hud{position:absolute;z-index:1000;top:10px;left:50px;background:#000c;color:#fff;
+     padding:8px 10px;border-radius:6px;font:13px monospace;line-height:1.6}
+.hud a{color:#8cf}
+</style></head><body>
+<div id="map"></div>
+<div class="hud">Insel-Render (live aus blocks/)<br>
+<a href="/island">Status</a> | <a href="/">Karte</a></div>
+<script>
+fetch('/api/ilayout').then(r=>r.json()).then(l=>{
+  const ZMAX=9, sc=1/Math.pow(2,ZMAX);
+  const crs=L.Util.extend({},L.CRS.Simple,
+    {transformation:new L.Transformation(sc,0,-sc,0)});
+  const map=L.map('map',{crs:crs,minZoom:0,maxZoom:ZMAX,zoomSnap:0.5,
+    attributionControl:false});
+  const b=[[-l.h*sc,0],[0,l.w*sc]];
+  L.tileLayer('/itile/{z}/{x}/{y}.jpg',{bounds:b,noWrap:true,
+    tileSize:256,maxNativeZoom:ZMAX}).addTo(map);
+  map.fitBounds(b);
+});
+</script></body></html>"""
+
+# --- island-tile dienst -------------------------------------------------------
+import io, math
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
+ILOCK = threading.Lock()
+ICACHE = {}          # name -> PIL image (full res), kleine LRU
+ICACHE_MAX = 3
+
+# force-load: angeklickte bloecke einzeln nachrendern (queue -> worker-thread)
+import queue as _queue
+force_q = _queue.Queue()
+forced_set = set()
+def _force_worker():
+    while True:
+        b = force_q.get()
+        try:
+            subprocess.run([sys.executable,
+                            os.path.join(BASE, 'render_island.py'),
+                            '--block', '1500', '--only', b.replace('_', ','),
+                            '--shard', '90'])
+        except Exception:
+            pass
+        forced_set.discard(b)
+        force_q.task_done()
+for _ in range(2):
+    threading.Thread(target=_force_worker, daemon=True).start()
+
+def ilayout():
+    f = os.path.join(BASE, 'island_work', 'layout.json')
+    lay = json.load(open(f)) if os.path.exists(f) else {'w': 1, 'h': 1, 'blocks': {}}
+    # pending-bloecke: anker+geschaetzte groesse wie render_island.block_anchor
+    SIZE=2048; FOV=4.0; ALT=5000.0; OV=0.15; BLOCK_M=1500.0
+    fp = 2*ALT*math.tan(math.radians(FOV/2)); mpp = fp/SIZE
+    step = fp*(1-OV); tpb = math.ceil(BLOCK_M/step)+1
+    # nominale zelle (1500m-pitch, ohne render-ueberhang) -> raster bleibt sauber
+    pitch_px = int(BLOCK_M*100.0 / mpp)
+    IX1, IY1 = 595200.0, 595200.0; BX0, BY0 = -904800.0, -904800.0
+    for by in range(10):
+        for bx in range(10):
+            k = f'{bx:02d}_{by:02d}'
+            if k in lay['blocks']: continue
+            east  = BX0/100 + (bx+1)*BLOCK_M     # oestliche zellkante = bild-links
+            north = BY0/100 + (by+1)*BLOCK_M     # noerdliche zellkante = bild-oben
+            lay['blocks'][k] = [int((IX1/100-east)/mpp),
+                                int((IY1/100-north)/mpp), pitch_px, pitch_px]
+            lay.setdefault('pending', []).append(k)
+    return lay
+
+def _tier(name, z):
+    """bildquelle je zoom: z<=4 -> 1/8 jpg, z<=7 -> 1/4 jpg, sonst volles png.
+    faellt auf die naechst-beste vorhandene stufe zurueck (nie ueberspringen)."""
+    wdir = os.path.join(BASE, 'island_work')
+    want = 8 if z <= 4 else (4 if z <= 7 else 1)
+    order = [(8, 'blocks_low', '.jpg'), (4, 'blocks_mid', '.jpg'),
+             (1, 'blocks', '.png')]
+    order.sort(key=lambda t: abs(t[0] - want))
+    for factor, sub, ext in order:
+        f = os.path.join(wdir, sub, name + ext)
+        if os.path.exists(f): return f, factor
+    return None, 1
+
+def island_tile(z, x, y):
+    """256px-tile aus den block-bildern zusammensetzen (region in insel-px)."""
+    lay = ilayout()
+    span = 256 << (9 - z)                    # insel-px pro tile-kante
+    rx0, ry0, rx1, ry1 = x*span, y*span, x*span+span, y*span+span
+    out = Image.new('RGB', (256, 256), (10, 15, 20))
+    sc = 256.0 / span                        # insel-px -> tile-px
+    for name, (ax, ay, aw, ah) in lay['blocks'].items():
+        ix0, iy0 = max(ax, rx0), max(ay, ry0)
+        ix1, iy1 = min(ax+aw, rx1), min(ay+ah, ry1)
+        if ix1 <= ix0 or iy1 <= iy0: continue
+        f, fac = _tier(name, z)
+        if not f: continue
+        key = (name, fac)
+        with ILOCK:
+            img = ICACHE.get(key)
+            if img is None:
+                img = Image.open(f); img.load()
+                if len(ICACHE) >= ICACHE_MAX: ICACHE.pop(next(iter(ICACHE)))
+                ICACHE[key] = img
+            elif next(iter(ICACHE)) != key:
+                ICACHE[key] = ICACHE.pop(key)   # zuletzt benutzt -> hinten
+        px0, py0 = int((ix0-ax)/fac), int((iy0-ay)/fac)
+        px1, py1 = int(math.ceil((ix1-ax)/fac)), int(math.ceil((iy1-ay)/fac))
+        pw = max(1, round((ix1-ix0)*sc)); ph = max(1, round((iy1-iy0)*sc))
+        piece = img.crop((px0, py0, min(px1, img.width), min(py1, img.height)))
+        if piece.size != (pw, ph): piece = piece.resize((pw, ph))
+        out.paste(piece.convert('RGB'),
+                  (round((ix0-rx0)*sc), round((iy0-ry0)*sc)))
+    buf = io.BytesIO(); out.save(buf, 'JPEG', quality=85)
+    return buf.getvalue()
+
+def run_job(jid, p):
+    name = f"r{int(time.time())%10**8}"
+    out_png = os.path.join(BASE, f'{name}.png')
+    cmd = [sys.executable, os.path.join(BASE, 'scum_map.py'),
+           '--cx', str(p['cx']), '--cy', str(p['cy']),
+           '--w', str(max(10, p['w'])), '--h', str(max(10, p['h'])),
+           '--out', out_png, '--samples', str(p.get('samples', 4))]
+    if p.get('no_instances'): cmd.append('--no-instances')
+    j = jobs[jid]; j['log'] = ''
+    try:
+        r = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, cwd=BASE)
+        for line in r.stdout:
+            j['log'] += line
+        r.wait()
+        if r.returncode == 0 and os.path.exists(out_png):
+            j['log'] += f'\ntile-pyramide...\n'
+            meta_args = [sys.executable, os.path.join(BASE, 'make_tiles.py'),
+                         out_png, os.path.join(MAPS, name),
+                         f'ue_cx={p["cx"]}', f'ue_cy={p["cy"]}']
+            # m_per_px kommt aus dem render-log
+            mm = re.search(r'([\d.]+) cm/px', j['log'])
+            if mm: meta_args.append(f'm_per_px={float(mm.group(1))/100}')
+            t = subprocess.run(meta_args, capture_output=True, text=True)
+            j['log'] += t.stdout[-500:]
+            # tiles-flag in meta.json
+            mj = os.path.join(MAPS, name, 'meta.json')
+            if os.path.exists(mj):
+                m = json.load(open(mj)); m['tiles'] = True
+                json.dump(m, open(mj, 'w'), indent=1)
+            j['name'] = name
+        else:
+            j['log'] += f'\nFEHLER rc={r.returncode}'
+    except Exception as e:
+        j['log'] += f'\nEXCEPTION {e}'
+    j['done'] = True
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, data, ct='text/html', code=200):
+        b = data if isinstance(data, bytes) else data.encode()
+        self.send_response(code); self.send_header('Content-Type', ct)
+        self.send_header('Content-Length', str(len(b))); self.end_headers()
+        self.wfile.write(b)
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        from urllib.parse import urlparse, parse_qs
+        q = parse_qs(urlparse(self.path).query)
+        if path == '/': self._send(PAGE)
+        elif path == '/island': self._send(ISLAND_PAGE)
+        elif path == '/insel': self._send(INSEL_PAGE)
+        elif path == '/api/ilayout':
+            self._send(json.dumps(ilayout()), 'application/json')
+        elif path.startswith('/itile/'):
+            try:
+                z, x, y = (int(v) for v in path[7:].replace('.jpg','').split('/'))
+                self._send(island_tile(z, x, y), 'image/jpeg')
+            except Exception as e:
+                self._send(str(e).encode(), code=500)
+        elif path == '/island_status':
+            sf = os.path.join(BASE, 'island_work', 'status.json')
+            d = json.loads(open(sf).read()) if os.path.exists(sf) else {}
+            d['forced'] = list(forced_set)
+            # aktuelle bloecke aller shards (cur_N.json prozessweise)
+            cur = []
+            wdir = os.path.join(BASE, 'island_work')
+            for cf in os.listdir(wdir) if os.path.isdir(wdir) else []:
+                if cf.startswith('cur_') and cf.endswith('.json'):
+                    try: cur.append(json.load(open(os.path.join(wdir, cf)))['current'])
+                    except Exception: pass
+            d['current'] = cur
+            self._send(json.dumps(d), 'application/json')
+        elif path == '/force':
+            b = q.get('b', [''])[0]
+            import re
+            if re.match(r'^\d{1,2}_\d{1,2}$', b) and b not in forced_set:
+                forced_set.add(b); force_q.put(b)
+            self._send('{}', 'application/json')
+        elif path == '/island_preview':
+            pf = os.path.join(BASE, 'island_work', 'island_preview.png')
+            if os.path.exists(pf): self._send(open(pf,'rb').read(), 'image/png')
+            else: self._send(b'', code=404)
+        elif path.startswith('/blocks/'):
+            f = os.path.join(BASE, 'island_work', 'blocks', path[8:])
+            if os.path.isfile(f): self._send(open(f,'rb').read(), 'image/png')
+            else: self._send(b'', code=404)
+        elif path.startswith('/blocks_low/') or path.startswith('/blocks_mid/'):
+            f = os.path.join(BASE, 'island_work', path[1:])
+            if os.path.isfile(f): self._send(open(f,'rb').read(), 'image/jpeg')
+            else: self._send(b'', code=404)
+        elif path == '/api/maps': self._send(json.dumps(list_maps()), 'application/json')
+        elif path == '/api/meta':
+            n = q['name'][0]; mj = os.path.join(MAPS, n, 'meta.json')
+            if os.path.exists(mj):
+                m = json.load(open(mj))
+                m['tiles'] = os.path.isdir(os.path.join(MAPS, n, '0'))
+                self._send(json.dumps(m), 'application/json')
+            else: self._send('{}', 'application/json')
+        elif path == '/api/img':
+            n = q['name'][0]; src = os.path.join(BASE, n + '.png')
+            if os.path.exists(src): self._send(open(src,'rb').read(), 'image/png')
+            else: self._send(b'', code=404)
+        elif path == '/api/job':
+            j = jobs.get(q['id'][0], {})
+            self._send(json.dumps({'log': j.get('log',''), 'done': j.get('done', False),
+                                   'name': j.get('name','')}), 'application/json')
+        elif path.startswith('/tiles/'):
+            f = os.path.join(MAPS, path[7:])
+            if os.path.isfile(f): self._send(open(f,'rb').read(), 'image/png')
+            else: self._send(b'', code=404)
+        else: self._send(b'404', code=404)
+    def do_POST(self):
+        if self.path == '/api/render':
+            p = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+            jid = f'j{int(time.time()*1000)%10**9}'
+            jobs[jid] = {'done': False}
+            threading.Thread(target=run_job, args=(jid, p), daemon=True).start()
+            self._send(json.dumps({'job': jid}), 'application/json')
+        else: self._send(b'404', code=404)
+
+print(f'map-server auf http://localhost:{PORT}')
+http.server.ThreadingHTTPServer(('', PORT), H).serve_forever()

@@ -1,0 +1,5 @@
+island_work/
+__pycache__/
+*.log
+*.tif
+*.tmp
