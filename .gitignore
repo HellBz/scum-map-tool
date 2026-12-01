@@ -27,6 +27,11 @@ __pycache__/
 *.pyc
 *.pyo
 
+# .net build output (nur innerhalb des scumstudio-sources)
+scumstudio/artifacts/
+scumstudio/**/bin/
+scumstudio/**/obj/
+
 # OS-muell
 Thumbs.db
 desktop.ini
