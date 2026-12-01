@@ -116,8 +116,11 @@ function poll(id){
 
 ISLAND_PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <title>Insel-Status</title>
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&display=swap" rel="stylesheet">
 <style>
 body{background:#111;color:#eee;font:13px monospace;margin:14px}
+h1,h1 a{font-family:'Saira Stencil One',Impact,sans-serif;font-weight:normal;
+        letter-spacing:2px;color:#e8a04a;text-decoration:none;font-size:17px}
 #row{display:flex;gap:16px;align-items:flex-start}
 #grid{display:grid;gap:2px;margin:10px 0;width:min(36vh,34vw);flex-shrink:0;
       grid-template-columns:repeat(10,1fr)}
@@ -128,17 +131,86 @@ body{background:#111;color:#eee;font:13px monospace;margin:14px}
 .b.forced{background:#4af;animation:f 1s infinite alternate} /* force-klick */
 @keyframes b{to{background:#a80}}
 @keyframes f{to{background:#249}}
+#mapin svg.gov{position:absolute;inset:0;width:100%;height:100%;z-index:50;pointer-events:none}
 #mapc{position:relative;width:min(72vh,60vw);border:1px solid #444;
-      background:#20566e;overflow:hidden}
-#mapc img{display:block;position:absolute}
-h1{font-size:15px}
+      background:#20566e;overflow:hidden;cursor:grab}
+#mapc:active{cursor:grabbing}
+#mapin{position:absolute;inset:0;transform-origin:0 0}
+#mapin img{display:block;position:absolute}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:999;
+       align-items:center;justify-content:center;cursor:zoom-out}
+#modal img{max-width:95vw;max-height:95vh;border:1px solid #555;box-shadow:0 0 80px #000}
+#mspin{color:#e8a04a;font-family:'Saira Stencil One',Impact,sans-serif;font-size:34px;
+       letter-spacing:4px;animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style></head><body>
 <h1>Insel-Render Status <a href="/" style="color:#8cf">(Karte)</a>
 <a href="/insel" style="color:#8f8">&gt;&gt; Insel-Karte (zoombar)</a></h1>
 <div id="stat">lade...</div>
-<div id="row"><div id="grid"></div><div id="mapc"></div></div>
+<div id="row"><div id="grid"></div><div id="mapc"><div id="mapin"></div></div></div>
+<div id="modal" onclick="this.style.display='none'"><div id="mspin">⟳</div><img id="mimg"></div>
 <script>
 let lay=null,cells={};
+// raster-overlay: bild = weltgrenze (15250m), block-grid = -9048..+5952 a 1500m.
+// +x welt -> links im bild, +y welt -> oben. linien per welt-koordinate positioniert.
+const X0=-905160, X1=619840, Y0=-905043, Y1=619956, B=-904800, P=150000;
+const fx=e=>(X1-e)/(X1-X0)*100, fy=n=>(Y1-n)/(Y1-Y0)*100;
+function gov(){
+  if(document.getElementById('gov')) return;
+  const NS='http://www.w3.org/2000/svg', mc=document.getElementById('mapin'),
+        svg=document.createElementNS(NS,'svg');
+  svg.id='gov'; svg.setAttribute('class','gov');
+  svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('preserveAspectRatio','none');
+  for(let i=1;i<10;i++){
+    const e=B+i*P, sec=i%2==0;
+    for(const [x1,y1,x2,y2] of [[fx(e),0,fx(e),100],[0,fy(e),100,fy(e)]]){
+      const l=document.createElementNS(NS,'line');
+      l.setAttribute('x1',x1);l.setAttribute('y1',y1);l.setAttribute('x2',x2);l.setAttribute('y2',y2);
+      l.setAttribute('stroke',sec?'rgba(255,255,255,.5)':'rgba(255,255,255,.15)');
+      l.setAttribute('stroke-width',sec?'2':'1'); l.setAttribute('vector-effect','non-scaling-stroke');
+      svg.append(l);
+    }
+  }
+  const ROW=['D','C','B','A','Z'], COL=['4','3','2','1','0'];
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('x',fx(B+(5-c)*2*P)+0.8); t.setAttribute('y',fy(B+(5-r)*2*P)+4.6);
+    t.setAttribute('fill','rgba(232,160,74,.8)'); t.setAttribute('font-size','4.6');
+    t.setAttribute('font-family',"'Saira Stencil One',Impact,sans-serif");
+    t.setAttribute('stroke','rgba(0,0,0,.6)'); t.setAttribute('stroke-width','.3');
+    t.setAttribute('letter-spacing','1.5');
+    t.textContent=ROW[r]+COL[c]; svg.append(t);
+  }
+  mc.append(svg);
+}
+function zoom(id){
+  const im=document.getElementById('mimg'),sp=document.getElementById('mspin');
+  im.style.display='none'; sp.style.display='block';
+  im.onload=()=>{sp.style.display='none';im.style.display='block'};
+  im.onerror=()=>{im.onerror=null;im.src='/blocks/'+id+'.png'};  // fallback roh-png
+  im.src='/blocks_mid/'+id+'.jpg';
+  document.getElementById('modal').style.display='flex';
+}
+// karte zoomen: mausrad = zoom zum cursor, ziehen = pannen, doppelklick = reset
+let mz=1,mx=0,my=0;
+const mfr=document.getElementById('mapc'), min=document.getElementById('mapin');
+function upd(){min.style.transform=`translate(${mx}px,${my}px) scale(${mz})`}
+mfr.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=mfr.getBoundingClientRect(), k=e.deltaY<0?1.3:1/1.3,
+        nz=Math.min(12,Math.max(1,mz*k)),
+        px=(e.clientX-r.left-mx)/mz, py=(e.clientY-r.top-my)/mz;
+  mx-=px*(nz-mz); my-=py*(nz-mz); mz=nz; upd();
+},{passive:false});
+mfr.addEventListener('pointerdown',e=>{
+  const sx=e.clientX-mx, sy=e.clientY-my;
+  const mv=ev=>{mx=ev.clientX-sx;my=ev.clientY-sy;upd()};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+  addEventListener('pointermove',mv); addEventListener('pointerup',up);
+});
+mfr.addEventListener('dblclick',()=>{mz=1;mx=0;my=0;upd()});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape') document.getElementById('modal').style.display='none'});
 function paint(s){
   const done=new Set(s.done||[]),forced=new Set(s.forced||[]),
         curs=new Set((s.current||[]).map(c=>
@@ -147,7 +219,7 @@ function paint(s){
   document.getElementById('stat').textContent=
     `${done.size}/${s.total} bloecke  |  zuletzt: ${s.updated||'-'}`+
     (cur?`  |  render gerade: ${cur}`:'')+
-    '  |  gelb=auto  blau=force  |  klick=force-load';
+    '  |  gelb=auto  blau=force  |  klick=zelle  strg+klick=roh-png';
   // raster links: einmal bauen, dann nur klassen/icons
   const g=document.getElementById('grid');
   if(!Object.keys(cells).length){
@@ -157,8 +229,12 @@ function paint(s){
       const sec=LET[by>>1]+(bx>>1);   // 2x2 bloecke = 1 scum-sektor
       const d=document.createElement('div');
       d.title=`sektor ${sec}  |  block ${id}`;
-      d.onclick=()=>{
-        if(d.dataset.done) location='/blocks/'+id+'.png';
+      d.onclick=(ev)=>{
+        if(d.dataset.done){
+          // strg+klick: rohes block-png direkt oeffnen
+          if(ev.ctrlKey) window.open('/blocks/'+id+'.png','_blank');
+          else zoom(id);
+        }
         else { d.className='b forced'; d.textContent='⚡';
                fetch('/force?b='+id); }
       };
@@ -173,8 +249,10 @@ function paint(s){
     d.textContent=isDone?'':(forced.has(id)?'⚡':(curs.has(id)?'⟳':'✕'));
   }
   // karte rechts: nur fertige bloecke als bild
-  const mc=document.getElementById('mapc');
+  const mc=document.getElementById('mapin');
   mc.style.aspectRatio=(lay.w||1)+'/'+(lay.h||1);
+  mfr.style.aspectRatio=mc.style.aspectRatio;
+  gov();
   for(const [name,[ax,ay,bw,bh]] of Object.entries(lay.blocks||{})){
     if(!done.has(name) || document.getElementById('bm_'+name)) continue;
     const im=document.createElement('img');
@@ -182,7 +260,7 @@ function paint(s){
     im.src='/blocks_low/'+name+'.jpg';
     im.style.cssText=`left:${ax/lay.w*100}%;top:${ay/lay.h*100}%;`+
       `width:${bw/lay.w*100}%`;
-    im.onclick=()=>location='/blocks/'+name+'.png';
+    im.onclick=()=>zoom(name);
     mc.append(im);
   }
 }
@@ -260,7 +338,7 @@ def ilayout():
     step = fp*(1-OV); tpb = math.ceil(BLOCK_M/step)+1
     # nominale zelle (1500m-pitch, ohne render-ueberhang) -> raster bleibt sauber
     pitch_px = int(BLOCK_M*100.0 / mpp)
-    IX1, IY1 = 595200.0, 595200.0; BX0, BY0 = -904800.0, -904800.0
+    IX1, IY1 = 619840.0, 619956.0; BX0, BY0 = -904800.0, -904800.0
     for by in range(10):
         for bx in range(10):
             k = f'{bx:02d}_{by:02d}'

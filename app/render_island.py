@@ -12,8 +12,9 @@ from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 sys.stdout.reconfigure(line_buffering=True)
 
+CLI  = 'C:/Users/stefa/Documents/ScumStudio/bin/scumstudio.exe'
+PAKS = r'G:\SteamLibrary\steamapps\common\SCUM\SCUM\Content\Paks'
 HERE = os.path.dirname(os.path.abspath(__file__))
-from config import CLI, PAKS
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--out', default='island.tif')
@@ -40,7 +41,7 @@ step_m      = footprint_m * (1.0 - args.overlap)                        # ~297m
 tpb         = max(1, math.ceil(args.block / step_m)) + 1                # kacheln pro block-achse
 
 # --- heightmap (bilinear + land-maske) ---------------------------------------
-_hm = np.loadtxt(os.path.join(HERE, 'data', 'heightmap_fine.csv'), delimiter=',')
+_hm = np.loadtxt(os.path.join(HERE, '..', 'heightmap_fine.csv'), delimiter=',')
 _hx, _hy = np.unique(_hm[:, 0]), np.unique(_hm[:, 1])
 _hz = np.full((len(_hx), len(_hy)), np.nan)
 _hz[np.searchsorted(_hx, _hm[:, 0]), np.searchsorted(_hy, _hm[:, 1])] = _hm[:, 2]
@@ -59,7 +60,10 @@ def is_land(x0, y0, x1, y1):
 
 # welt-grenzen = heightmap-extent. jenseits davon rendert die cli nur schwarz
 # bzw. den terrain-rand ("rock") -> in compose mit meerfarbe fuellen.
-WX0, WX1, WY0, WY1 = -904800.0, 595200.0, -904800.0, 595200.0  # cm, s.u.
+# echte weltgrenzen aus dem LevelBounds-aktor (WaterSplines-dump):
+# center (-1426.6, -1425.4)m, box 15250x15250m ->
+#   x -9051.6 .. +6198.4 | y -9050.4 .. +6199.6  (content max y +6192 vermessen)
+WX0, WX1, WY0, WY1 = -905160.0, 619840.0, -905043.0, 619956.0  # cm
 SEA = np.array([32, 86, 110], np.uint8)                        # gemessene wasserfarbe
 half_cm = footprint_m * 50.0                                   # kachel-halbkante in cm
 mpp_cm  = m_per_px * 100.0
@@ -81,19 +85,17 @@ def clip_world(t, x, y):
     t[..., 3][outside & ~water] = 0
     return t
 
-# ECHTE weltgrenzen aus den landscape-sublevel-dumps: aeusserste landscape-
-# components bei loc -904800 (west/sued) -> welt = 5x5 sektoren a 3km =
-# -904800 .. +595200 cm auf beiden achsen (15000x15000m quadrat).
-# die heightmap-bbox ist ~200m zu klein (schneidet land am west/suedrand ab).
+# BLOCK-grid bleibt an der 5x5-sektor-box (-9048..+5952) geankert;
+# das BILD geht bis zur echten weltgrenze (s.o.) -> bild > block-grid.
 BX0, BY0 = -904800.0, -904800.0
 BX1, BY1 =  595200.0,  595200.0
 bcm = args.block * 100.0
 nbx = math.ceil((BX1 - BX0) / bcm)
 nby = math.ceil((BY1 - BY0) / bcm)
 mbl = int(round(args.margin / args.block))          # ring in block-einheiten
-# bild-bbox waechst um den rand; block-anker bleiben identisch
-IX0, IX1 = BX0 - args.margin * 100.0, BX1 + args.margin * 100.0
-IY0, IY1 = BY0 - args.margin * 100.0, BY1 + args.margin * 100.0
+# bild = weltgrenze + optionaler margin; block-anker bleiben identisch
+IX0, IX1 = WX0 - args.margin * 100.0, WX1 + args.margin * 100.0
+IY0, IY1 = WY0 - args.margin * 100.0, WY1 + args.margin * 100.0
 W_px  = int((IX1 - IX0) / 100.0 / m_per_px)
 H_px  = int((IY1 - IY0) / 100.0 / m_per_px)
 print(f'insel-bbox {BX0/1e5:.1f}km..{BX1/1e5:.1f}km x {BY0/1e5:.1f}km..{BY1/1e5:.1f}km '
