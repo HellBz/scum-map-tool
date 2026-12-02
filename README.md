@@ -64,9 +64,9 @@ start.bat        :: server + 5 render shards + browser
 start.bat 8      :: with 8 shards
 ```
 
-Status page:  http://localhost:27721/island  (grid + live map, click = force-load)
-Zoom viewer:  http://localhost:27721/insel
-Sector grid:  http://localhost:27721/sectors
+- **Status page** — http://localhost:27721/island (grid + live map, click = force-load)
+- **Zoom viewer** — http://localhost:27721/insel
+- **Sector grid** — http://localhost:27721/sectors
 
 ## Layout
 
