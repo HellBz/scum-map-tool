@@ -22,17 +22,9 @@ Sector grid:  http://localhost:27721/sectors
 
 [![island](docs/island_preview.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/island.jpg)
 
-The 25 sectors (2x2 blocks each, ~17.6k–19k px JPEG, ~83 MB) —
-previews below link to the full-resolution files in
-[release map-v1](https://github.com/HellBz/scum-map-tool/releases/tag/map-v1):
-
-| | | | | |
-|---|---|---|---|---|
-| [![D0](docs/sectors/D0.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/D0.jpg) | [![D1](docs/sectors/D1.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/D1.jpg) | [![D2](docs/sectors/D2.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/D2.jpg) | [![D3](docs/sectors/D3.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/D3.jpg) | [![D4](docs/sectors/D4.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/D4.jpg) |
-| [![C0](docs/sectors/C0.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/C0.jpg) | [![C1](docs/sectors/C1.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/C1.jpg) | [![C2](docs/sectors/C2.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/C2.jpg) | [![C3](docs/sectors/C3.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/C3.jpg) | [![C4](docs/sectors/C4.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/C4.jpg) |
-| [![B0](docs/sectors/B0.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/B0.jpg) | [![B1](docs/sectors/B1.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/B1.jpg) | [![B2](docs/sectors/B2.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/B2.jpg) | [![B3](docs/sectors/B3.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/B3.jpg) | [![B4](docs/sectors/B4.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/B4.jpg) |
-| [![A0](docs/sectors/A0.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/A0.jpg) | [![A1](docs/sectors/A1.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/A1.jpg) | [![A2](docs/sectors/A2.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/A2.jpg) | [![A3](docs/sectors/A3.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/A3.jpg) | [![A4](docs/sectors/A4.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/A4.jpg) |
-| [![Z0](docs/sectors/Z0.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/Z0.jpg) | [![Z1](docs/sectors/Z1.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/Z1.jpg) | [![Z2](docs/sectors/Z2.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/Z2.jpg) | [![Z3](docs/sectors/Z3.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/Z3.jpg) | [![Z4](docs/sectors/Z4.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/Z4.jpg) |
+Full resolution as sector files (25 x ~17.6k px JPEG) + 30k overview in
+[release map-v1](https://github.com/HellBz/scum-map-tool/releases/tag/map-v1) —
+or browse the zoomable [sector pages](https://hellbz.github.io/scum-map-tool/).
 
 ## Layout
 

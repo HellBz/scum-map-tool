@@ -1,0 +1,46 @@
+<!doctype html><html><head><meta charset="utf-8">
+<title>SCUM Sektor</title><meta name="viewport" content="width=device-width">
+<style>
+html,body{height:100%;margin:0;background:#0d1117;overflow:hidden}
+#hud{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;gap:8px;
+     align-items:center;padding:8px 12px;background:#000a;font:13px monospace;
+     color:#cfd8e3}
+#hud b{color:#e8a04a}
+#hud a,#hud button{background:#222;color:#fff;border:1px solid #555;
+     border-radius:4px;padding:3px 9px;font:12px monospace;text-decoration:none;
+     cursor:pointer}
+#hud .r{margin-left:auto}
+#frame{position:absolute;inset:0;overflow:hidden}
+#pic{position:absolute;transform-origin:0 0;image-rendering:auto}
+</style></head><body>
+<div id="hud"><a href="index.html">&larr; karte</a><b id="nm"></b>
+<span id="zi"></span>
+<a class="r" id="dl" href="#">full-res .jpg &darr;</a>
+<span>rad=zoom &middot; ziehen=pan &middot; doppelklick=reset</span></div>
+<div id="frame"><img id="pic" draggable="false"></div>
+<script>
+const REL='https://github.com/HellBz/scum-map-tool/releases/download/map-v1/';
+const s=(new URLSearchParams(location.search).get('s')||'D4').toUpperCase();
+document.getElementById('nm').textContent='sektor '+s;
+document.getElementById('dl').href=REL+s+'.jpg';
+const fr=document.getElementById('frame'),pic=document.getElementById('pic');
+pic.src=REL+s+'_8192.jpg';
+let z=1,x=0,y=0;
+function fit(){z=Math.min(fr.clientWidth,fr.clientHeight)/pic.naturalWidth;
+  x=(fr.clientWidth-pic.naturalWidth*z)/2;y=(fr.clientHeight-pic.naturalWidth*z)/2;upd()}
+function upd(){pic.style.transform=`translate(${x}px,${y}px) scale(${z})`;
+  document.getElementById('zi').textContent=(z*100|0)+'%'}
+pic.onload=fit;
+fr.addEventListener('wheel',e=>{e.preventDefault();
+  const r=fr.getBoundingClientRect(),k=e.deltaY<0?1.25:1/1.25,
+        nz=Math.min(30,Math.max(0.2,z*k)),
+        px=(e.clientX-r.left-x)/z,py=(e.clientY-r.top-y)/z;
+  x-=px*(nz-z);y-=py*(nz-z);z=nz;upd()},{passive:false});
+fr.addEventListener('pointerdown',e=>{
+  const sx=e.clientX-x,sy=e.clientY-y;
+  const mv=ev=>{x=ev.clientX-sx;y=ev.clientY-sy;upd()};
+  const up=()=>{removeEventListener('pointermove',mv);
+                removeEventListener('pointerup',up)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
+fr.addEventListener('dblclick',fit);
+</script></body></html>
