@@ -20,10 +20,11 @@ Sector grid:  http://localhost:27721/sectors
 
 ## Map preview
 
-[![island](docs/island_preview.jpg)](https://github.com/HellBz/scum-map-tool/releases/download/map-v1/island.jpg)
+[![island](docs/island_preview.jpg)](https://hellbz.github.io/scum-map-tool/)
 
-Full resolution as sector files (25 x ~17.6k px JPEG) + 30k overview in
-[release map-v1](https://github.com/HellBz/scum-map-tool/releases/tag/map-v1) —
+Full resolution sector files (25 x ~17.6k px JPEG), the 30k `island.jpg`
+and the 3 GB `island_cog.tif` are hosted on
+[MEGA](https://mega.nz) *(link folgt)* —
 or browse the zoomable [sector pages](https://hellbz.github.io/scum-map-tool/).
 
 ## Layout
