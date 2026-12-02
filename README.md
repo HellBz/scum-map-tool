@@ -19,13 +19,43 @@ and the 3 GB
 Pick a sector on the [map page](https://hellbz.github.io/scum-map-tool/) —
 or right here:
 
-<p>
-<a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D0.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D1.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D2.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D3.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D4.jpg" width="19%"></a>
-<a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C0.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C1.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C2.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C3.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C4.jpg" width="19%"></a>
-<a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B0.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B1.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B2.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B3.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B4.jpg" width="19%"></a>
-<a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A0.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A1.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A2.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A3.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A4.jpg" width="19%"></a>
-<a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z0.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z1.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z2.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z3.jpg" width="19%"></a><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z4.jpg" width="19%"></a>
-</p>
+<table>
+<tr>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D0.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D1.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D2.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D3.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/D4.jpg"></a></td>
+</tr>
+<tr>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C0.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C1.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C2.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C3.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/C4.jpg"></a></td>
+</tr>
+<tr>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B0.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B1.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B2.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B3.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/B4.jpg"></a></td>
+</tr>
+<tr>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A0.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A1.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A2.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A3.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/A4.jpg"></a></td>
+</tr>
+<tr>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z0.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z1.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z2.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z3.jpg"></a></td>
+<td><a href="https://hellbz.github.io/scum-map-tool/"><img src="docs/sectors/Z4.jpg"></a></td>
+</tr>
+</table>
 
 ## Quick start
 
