@@ -19,16 +19,12 @@ and the 3 GB
 Pick a sector on the [map page](https://hellbz.github.io/scum-map-tool/) —
 or right here:
 
-| D0 | D1 | D2 | D3 | D4 |
+|   |   |   |   |   |
 |---|---|---|---|---|
 | [![D0](docs/sectors/D0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D1](docs/sectors/D1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D2](docs/sectors/D2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D3](docs/sectors/D3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D4](docs/sectors/D4.jpg)](https://hellbz.github.io/scum-map-tool/) |
-| C0 | C1 | C2 | C3 | C4 |
 | [![C0](docs/sectors/C0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C1](docs/sectors/C1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C2](docs/sectors/C2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C3](docs/sectors/C3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C4](docs/sectors/C4.jpg)](https://hellbz.github.io/scum-map-tool/) |
-| B0 | B1 | B2 | B3 | B4 |
 | [![B0](docs/sectors/B0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B1](docs/sectors/B1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B2](docs/sectors/B2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B3](docs/sectors/B3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B4](docs/sectors/B4.jpg)](https://hellbz.github.io/scum-map-tool/) |
-| A0 | A1 | A2 | A3 | A4 |
 | [![A0](docs/sectors/A0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A1](docs/sectors/A1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A2](docs/sectors/A2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A3](docs/sectors/A3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A4](docs/sectors/A4.jpg)](https://hellbz.github.io/scum-map-tool/) |
-| Z0 | Z1 | Z2 | Z3 | Z4 |
 | [![Z0](docs/sectors/Z0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z1](docs/sectors/Z1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z2](docs/sectors/Z2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z3](docs/sectors/Z3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z4](docs/sectors/Z4.jpg)](https://hellbz.github.io/scum-map-tool/) |
 
 ## Quick start
