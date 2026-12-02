@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8">
-<title>SCUM Insel-Karte — 17 cm/px</title><meta name="viewport" content="width=device-width">
+<title>SCUM Island Map — 17 cm/px</title><meta name="viewport" content="width=device-width">
 <style>
 html,body{margin:0;background:#101418;color:#cfd8e3;font:14px/1.5 monospace}
 h1{font-size:20px;color:#e8a04a;padding:14px 16px 2px;margin:0}
@@ -37,26 +37,26 @@ h1{font-size:20px;color:#e8a04a;padding:14px 16px 2px;margin:0}
 #dlbox{padding:10px 16px 20px;font-size:13px;line-height:1.9}
 #dlbox code{background:#1a222c;padding:1px 5px;border-radius:3px}
 </style></head><body>
-<h1>SCUM Insel-Karte</h1>
-<div class="sub">komplette spiel-welt als screenshot-mosaik &middot;
-<b>17&nbsp;cm/px</b> &middot; ~89.000&nbsp;px breit &middot; 25 sektoren
+<h1>SCUM Island Map</h1>
+<div class="sub">the entire game world as a screenshot mosaic &middot;
+<b>17&nbsp;cm/px</b> &middot; ~89,000&nbsp;px wide &middot; 25 sectors
 &middot; <a href="https://github.com/HellBz/scum-map-tool">github.com/HellBz/scum-map-tool</a></div>
 
-<div class="sect">übersicht <span class="note" style="display:inline;padding:0 0 0 8px">(kleine vorschau — echte karte ist ~89&nbsp;000 px breit)</span></div>
+<div class="sect">overview <span class="note" style="display:inline;padding:0 0 0 8px">(small preview — the real map is ~89,000 px wide)</span></div>
 <div id="ovwrap"><img id="ovimg" src="island_preview.jpg">
 <div id="zoombar"><button onclick="z(1.6)">+</button><button onclick="z(1/1.6)">−</button><button onclick="rz()">fit</button></div>
 <button id="ovdl" title="island.jpg laden">↓</button></div>
 <div id="ask"><div class="box"><div id="asktxt"></div>
-<div class="row"><button id="askyes">ja, weiter zu mega</button><button id="askno">nein</button></div></div></div>
+<div class="row"><button id="askyes">yes, go to mega</button><button id="askno">no</button></div></div></div>
 
-<div class="sect">sektoren <span class="note" style="display:inline;padding:0 0 0 8px">(klick = download ~83&nbsp;mb jpg, via mega)</span></div>
+<div class="sect">sectors <span class="note" style="display:inline;padding:0 0 0 8px">(click = download ~83&nbsp;mb jpg, via mega)</span></div>
 <div id="grid"></div>
 
 <div class="sect">downloads</div>
 <div id="dlbox">
-&bull; gesamtkarte <a href="https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM">island.jpg</a> 30&nbsp;000&nbsp;px (300&nbsp;mb)<br>
-&bull; volle datei <a href="https://mega.nz/file/MQxxGTJb#legu7OdmJ0RbkMiNIHjjWCMfKLkH-vZKdH5Jn_ZTFTY">island_cog.tif</a> (89&nbsp;580²&nbsp;px, ~3&nbsp;gb, QGIS-Format)<br>
-&bull; sektoren einzeln: klick auf eine kachel oben (~83&nbsp;mb jpg)
+&bull; whole island <a href="https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM">island.jpg</a> 30,000&nbsp;px (300&nbsp;mb)<br>
+&bull; full-res file <a href="https://mega.nz/file/MQxxGTJb#legu7OdmJ0RbkMiNIHjjWCMfKLkH-vZKdH5Jn_ZTFTY">island_cog.tif</a> (89,580²&nbsp;px, ~3&nbsp;gb, QGIS format)<br>
+&bull; individual sectors: click a tile above (~83&nbsp;mb jpg)
 </div>
 <script>
 const LINKS={
@@ -94,12 +94,12 @@ document.getElementById('askno').onclick=()=>{ask.style.display='none'};
 ask.onclick=e=>{if(e.target===ask)ask.style.display='none'};
 document.getElementById('ovdl').onclick=e=>{e.stopPropagation();
   dl('https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM',
-     '<b>island.jpg</b><br>gesamtkarte 30 000 px &middot; ~300 mb<br>auf mega laden?')};
+     '<b>island.jpg</b><br>whole island 30,000 px &middot; ~300 mb<br>download via mega?')};
 for(let r=0;r<5;r++)for(let c=0;c<5;c++){
   const sec='DCBAZ'[r]+'01234'[c], a=document.createElement('a');
   a.className='c'; a.href='javascript:void 0';
   a.onclick=()=>dl('https://mega.nz/file/'+LINKS[sec],
-    '<b>sektor '+sec+'.jpg</b><br>~17 600 px &middot; ~83 mb<br>auf mega laden?');
+    '<b>sector '+sec+'.jpg</b><br>~17,600 px &middot; ~83 mb<br>download via mega?');
   a.innerHTML=`<span class="lb">${sec}</span>
     <span class="dl">${sec}.jpg ↓</span>
     <img loading="lazy" src="sectors/${sec}.jpg">`;
