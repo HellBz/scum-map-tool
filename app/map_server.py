@@ -143,11 +143,17 @@ h1,h1 a{font-family:'Saira Stencil One',Impact,sans-serif;font-weight:normal;
 #mspin{color:#e8a04a;font-family:'Saira Stencil One',Impact,sans-serif;font-size:34px;
        letter-spacing:4px;animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+#procs{margin-top:8px;line-height:2}
+#procs a{color:#f66;text-decoration:none;margin-left:6px}
+#procs a:hover{text-decoration:underline}
+.ptag{display:inline-block;background:#222;border:1px solid #444;border-radius:3px;
+      padding:1px 7px;margin:2px 4px 2px 0;font-size:12px}
 </style></head><body>
 <h1>Insel-Render Status <a href="/" style="color:#8cf">(Karte)</a>
 <a href="/insel" style="color:#8f8">&gt;&gt; Insel-Karte (zoombar)</a></h1>
 <div id="stat">lade...</div>
 <div id="row"><div id="grid"></div><div id="mapc"><div id="mapin"></div></div></div>
+<div id="procs"></div>
 <div id="modal" onclick="this.style.display='none'"><div id="mspin">⟳</div><img id="mimg"></div>
 <script>
 let lay=null,cells={};
@@ -196,9 +202,15 @@ function zoom(id){
   document.getElementById('modal').style.display='flex';
 }
 // karte zoomen: mausrad = zoom zum cursor, ziehen = pannen, doppelklick = reset
-let mz=1,mx=0,my=0,hi=false;
+// CB = content-rect (insel-px): nur der bereich mit inhalt fuellt den frame
+let mz=1,mx=0,my=0,hi=false,CB=[0,0,1,1];
 const mfr=document.getElementById('mapc'), min=document.getElementById('mapin');
 function upd(){
+  const fw=mfr.clientWidth, fh=mfr.clientHeight, CW=CB[2]-CB[0], CH=CB[3]-CB[1],
+        Lx=-CB[0]/CW*fw, Ty=-CB[1]/CH*fh;
+  // content-rect deckt frame immer ab: kein rausziehen ueber den rand
+  mx=Math.min(-Lx-mz*fw*CB[0]/CW, Math.max(fw-mz*fw*CB[2]/CW-Lx, mx));
+  my=Math.min(-Ty-mz*fh*CB[1]/CH, Math.max(fh-mz*fh*CB[3]/CH-Ty, my));
   min.style.transform=`translate(${mx}px,${my}px) scale(${mz})`;
   const want=mz>=2;                          // reinzoomen -> mid-auflösung
   if(want!==hi){hi=want;
@@ -212,7 +224,8 @@ mfr.addEventListener('wheel',e=>{
   e.preventDefault();
   const r=mfr.getBoundingClientRect(), k=e.deltaY<0?1.3:1/1.3,
         nz=Math.min(12,Math.max(1,mz*k)),
-        px=(e.clientX-r.left-mx)/mz, py=(e.clientY-r.top-my)/mz;
+        Lx=-CB[0]/(CB[2]-CB[0])*r.width, Ty=-CB[1]/(CB[3]-CB[1])*r.height,
+        px=(e.clientX-r.left-Lx-mx)/mz, py=(e.clientY-r.top-Ty-my)/mz;
   mx-=px*(nz-mz); my-=py*(nz-mz); mz=nz; upd();
 },{passive:false});
 mfr.addEventListener('pointerdown',e=>{
@@ -262,9 +275,16 @@ function paint(s){
     d.textContent=isDone?'':(forced.has(id)?'⚡':(curs.has(id)?'⟳':'✕'));
   }
   // karte rechts: nur fertige bloecke als bild
+  // content-rect bestimmt den sichtbaren ausschnitt (fuell-rand abgeschnitten)
   const mc=document.getElementById('mapin');
-  mc.style.aspectRatio=(lay.w||1)+'/'+(lay.h||1);
-  mfr.style.aspectRatio=mc.style.aspectRatio;
+  CB=(lay.content&&lay.content[2]>lay.content[0])?lay.content:[0,0,lay.w,lay.h];
+  const CW=CB[2]-CB[0], CH=CB[3]-CB[1];
+  mfr.style.aspectRatio=CW+'/'+CH;
+  min.style.left=(-CB[0]/CW*100)+'%';
+  min.style.top=(-CB[1]/CH*100)+'%';
+  min.style.width=(lay.w/CW*100)+'%';
+  min.style.height=(lay.h/CH*100)+'%';
+  min.style.right='auto'; min.style.bottom='auto';
   gov();
   // bloecke exakt auf ihre 1500m-zelle geclippt -> keine schlitze/ueberlappung
   const mpp=lay.m_per_px||0.17, pitch=150000.0/mpp;
@@ -306,7 +326,40 @@ function paint(s){
     }
   }
 }
+// laufende render-prozesse anzeigen + per klick killen/starten
+const JOBS=[['shard0','shard 0'],['shard1','shard 1'],['shard2','shard 2'],
+            ['assemble','island.tif'],['psb','island.psb']];
+function jobrun(w,ps){
+  return ps.some(p=>w.startsWith('shard')?p.desc==='shard '+w[5]
+    :w==='assemble'?p.cmd.includes('island.tif')
+    :p.desc==='psb-build');
+}
+function ppoll(){
+  fetch('/procs').then(r=>r.json()).then(ps=>{
+    const el=document.getElementById('procs');
+    let h=ps.length?'<b>prozesse:</b> '+ps.map(p=>
+      `<span class="ptag">${p.desc} <b>${p.pid}</b> ${p.mem}MB`+
+      (p.self?'':'<a href="#" onclick="return kp('+p.pid+')">✕ kill</a>')+
+      `</span>`).join(''):'';
+    h+='<br><b>start:</b> '+JOBS.map(([w,l])=>
+      `<span class="ptag">${l}`+
+      (jobrun(w,ps)?' läuft':`<a href="#" onclick="return st('${w}')">▶ start</a>`)+
+      `</span>`).join('');
+    el.innerHTML=h;
+  }).catch(()=>{});
+}
+function kp(pid){
+  if(confirm('prozess '+pid+' inkl. kindprozesse killen?'))
+    fetch('/kill?pid='+pid).then(ppoll);
+  return false;
+}
+function st(w){
+  fetch('/start?what='+w).then(r=>r.json())
+    .then(j=>{if(!j.ok) alert(j.err); ppoll()});
+  return false;
+}
 function poll(){
+  ppoll();
   Promise.all([
     fetch('/island_status').then(r=>r.json()),
     fetch('/api/ilayout').then(r=>r.json())
@@ -341,6 +394,9 @@ fetch('/api/ilayout').then(r=>r.json()).then(l=>{
   L.tileLayer('/itile/{z}/{x}/{y}.jpg',{bounds:b,noWrap:true,
     tileSize:256,maxNativeZoom:ZMAX}).addTo(map);
   map.fitBounds(b);
+  map.setMaxBounds(b);                       // nicht ueber den kartenrand schieben
+  map.options.maxBoundsViscosity=1.0;
+  map.setMinZoom(map.getBoundsZoom(b,true)); // nicht weiter raus als karten-groesse
 });
 </script></body></html>"""
 
@@ -437,6 +493,87 @@ def island_tile(z, x, y):
     buf = io.BytesIO(); out.save(buf, 'JPEG', quality=85)
     return buf.getvalue()
 
+def list_procs():
+    """laufende render-prozesse (shards, force-worker, restart-loops, scumstudio)
+    via powershell-CIM abfragen. liefert [{pid,desc,mem,self}]."""
+    try:
+        out = subprocess.check_output(
+            ['powershell', '-NoProfile', '-Command',
+             "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "
+             "'render_island|scumstudio|map_server|build_psb|magick' } | Select-Object ProcessId, Name, "
+             "WorkingSetSize, CommandLine | ConvertTo-Json -Compress"],
+            text=True, timeout=15, stderr=subprocess.DEVNULL)
+        ps = json.loads(out) if out.strip() else []
+        if isinstance(ps, dict): ps = [ps]
+    except Exception:
+        return []
+    me = os.getpid()
+    res = []
+    for p in ps:
+        cmdl = p.get('CommandLine') or ''
+        if 'Get-CimInstance' in cmdl or '-Command' in cmdl and 'Win32_Process' in cmdl:
+            continue                                  # die abfrage selbst
+        pid = int(p['ProcessId']); name = p.get('Name') or ''
+        m = re.search(r'--only\s+(\d+),(\d+)', cmdl)
+        if 'scumstudio' in name.lower():   desc = 'scumstudio render'
+        elif 'map_server' in cmdl:         desc = 'server'
+        elif 'island.tif' in cmdl:         desc = 'tif-assemble'  # vor --only pruefen
+        elif m:                            desc = f'force {m.group(1)}_{m.group(2)}'
+        elif 'for i in' in cmdl:           desc = 'restart-loop'
+        elif (m := re.search(r'--shard\s+(\d+)', cmdl)):
+            desc = 'shard ' + m.group(1)
+        elif 'build_psb' in cmdl:          desc = 'psb-build'
+        elif 'magick' in name.lower():     desc = 'magick (psb)'
+        else:                              desc = 'render_island'
+        res.append({'pid': pid, 'desc': desc, 'name': name, 'self': pid == me,
+                    'cmd': cmdl[:400],
+                    'mem': int((p.get('WorkingSetSize') or 0) / 1048576)})
+    return res
+
+def start_job(what):
+    """render-jobs von der seite starten - whitelist, kein freies kommando.
+    dedupe: nichts doppelt (laufende prozesse via list_procs geprueft)."""
+    wdir = os.path.join(BASE, 'island_work')
+    py, procs = sys.executable, list_procs()
+    if what.startswith('shard') and what[5:] in ('0', '1', '2'):
+        i = what[5:]
+        if any(re.search(rf'--shard\s+{i}(?!\d)', p['cmd']) for p in procs):
+            return {'ok': False, 'err': f'shard {i} läuft schon'}
+        cmd = [py, os.path.join(BASE, 'render_island.py'), '--block', '1500',
+               '--workdir', wdir, '--shards', '3', '--shard', i]
+        log = os.path.join(wdir, f'render_s{i}.log')
+    elif what == 'assemble':
+        if any('island.tif' in p['cmd'] for p in procs):
+            return {'ok': False, 'err': 'tif-assemble läuft schon'}
+        cmd = [py, os.path.join(BASE, 'render_island.py'), '--block', '1500',
+               '--only', '99,99', '--shard', '0', '--shards', '1',
+               '--workdir', wdir, '--out', os.path.join(wdir, 'island.tif')]
+        log = os.path.join(wdir, 'assemble.log')
+    elif what == 'psb':
+        if any('build_psb' in p['cmd'] or 'island.psb' in p['cmd'] for p in procs):
+            return {'ok': False, 'err': 'psb-build läuft schon'}
+        cmd = [py, os.path.join(BASE, 'build_psb.py')]
+        log = os.path.join(wdir, 'psb.log')
+    else:
+        return {'ok': False, 'err': 'unbekannter job'}
+    det = getattr(subprocess, 'CREATE_NEW_PROCESS_GROUP', 0) | \
+          getattr(subprocess, 'DETACHED_PROCESS', 0)
+    subprocess.Popen(cmd, stdout=open(log, 'ab'), stderr=subprocess.STDOUT,
+                     cwd=BASE, creationflags=det)
+    return {'ok': True}
+
+def kill_proc(pid_s):
+    """prozess killen (inkl. kindprozesse) - nur render-bezogene, nie der server."""
+    try: pid = int(pid_s)
+    except (TypeError, ValueError): return {'ok': False, 'err': 'bad pid'}
+    if pid == os.getpid():
+        return {'ok': False, 'err': 'eigener server'}
+    if not any(p['pid'] == pid for p in list_procs()):
+        return {'ok': False, 'err': 'kein render-prozess'}
+    r = subprocess.run(['taskkill', '/F', '/T', '/PID', str(pid)],
+                       capture_output=True, text=True, timeout=15)
+    return {'ok': r.returncode == 0, 'err': (r.stdout + r.stderr).strip()[-200:]}
+
 def run_job(jid, p):
     name = f"r{int(time.time())%10**8}"
     out_png = os.path.join(BASE, f'{name}.png')
@@ -520,6 +657,14 @@ class H(http.server.BaseHTTPRequestHandler):
             if re.match(r'^\d{1,2}_\d{1,2}$', b) and b not in forced_set:
                 forced_set.add(b); force_q.put(b)
             self._send('{}', 'application/json')
+        elif path == '/procs':
+            self._send(json.dumps(list_procs()), 'application/json')
+        elif path == '/kill':
+            self._send(json.dumps(kill_proc(q.get('pid', [''])[0])),
+                       'application/json')
+        elif path == '/start':
+            self._send(json.dumps(start_job(q.get('what', [''])[0])),
+                       'application/json')
         elif path == '/island_preview':
             pf = os.path.join(BASE, 'island_work', 'island_preview.png')
             if os.path.exists(pf): self._send(open(pf,'rb').read(), 'image/png')

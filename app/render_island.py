@@ -33,6 +33,8 @@ ap.add_argument('--shards', type=int, default=1)
 ap.add_argument('--shard', type=int, default=0, help='dieser prozess macht todo[shard::shards]')
 ap.add_argument('--margin', type=float, default=0.0,
                 help='zusaetzlicher ring in m um die land-bbox (z.B. 2000 = 1 block)')
+ap.add_argument('--preview-only', action='store_true',
+                help='nur status + island_preview.png neu erzeugen, nichts rendern/assemblen')
 args = ap.parse_args()
 
 footprint_m = 2.0 * args.alt * math.tan(math.radians(args.fov / 2.0))   # ~350m @ fov4
@@ -290,11 +292,13 @@ def update_preview():
     pw, ph = int(W_px*scale), int(H_px*scale)
     gx0, gy0, gx1, gy1 = grid_rect()
     prev = np.full((ph, pw, 3), SEA, np.uint8)
-    for f in sorted(os.listdir(blocks_dir)):
-        if not f.endswith('.png'): continue
+    pngs = [f for f in sorted(os.listdir(blocks_dir)) if f.endswith('.png')]
+    info = {}
+    for f in pngs:
         bx, by = int(f[:2]), int(f[3:5])
         img = np.asarray(Image.open(os.path.join(blocks_dir, f)))
         ax, ay = block_anchor(bx, by)
+        info[f] = (ax, ay, img.shape[1], img.shape[0])
         x0, y0, x1, y1 = cell_bounds(bx, by)
         # zelle + (bei rand-bloecken) der grid-aussen liegende ueberlapp
         regs = [(x0, y0, x1, y1)]
@@ -312,6 +316,24 @@ def update_preview():
             if dx1 <= dx0 or dy1 <= dy0: continue
             t = cv2.resize(img[vy0-ay:vy1-ay, vx0-ax:vx1-ax], (dx1-dx0, dy1-dy0))
             prev[dy0:dy1, dx0:dx1] = t
+    # pass 2: verbliebene exakte fuell-px (naht-schlitze) aus dem ueberlapp
+    # irgendeines blocks fuellen; quell-px == fuellfarbe zaehlt nicht als material
+    gap = (prev == SEA).all(2)
+    if gap.any():
+        for f in pngs:
+            ax, ay, bw, bh = info[f]
+            vx0, vx1 = max(ax, 0), min(ax + bw, W_px)
+            vy0, vy1 = max(ay, 0), min(ay + bh, H_px)
+            dx0, dy0 = int(vx0*scale), int(vy0*scale)
+            dx1, dy1 = min(pw, int(vx1*scale)), min(ph, int(vy1*scale))
+            if dx1 <= dx0 or dy1 <= dy0: continue
+            sub = gap[dy0:dy1, dx0:dx1]
+            if not sub.any(): continue
+            img = np.asarray(Image.open(os.path.join(blocks_dir, f)))
+            t = cv2.resize(img[vy0-ay:vy1-ay, vx0-ax:vx1-ax], (dx1-dx0, dy1-dy0))
+            fill = sub & (t != SEA).any(2)
+            prev[dy0:dy1, dx0:dx1][fill] = t[fill]
+            gap[dy0:dy1, dx0:dx1] &= ~fill
     Image.fromarray(prev).save(os.path.join(args.workdir, 'island_preview.png'))
 
 only = set(tuple(int(v) for v in s.split(',')) for s in args.only.split(';')) if args.only else None
@@ -355,6 +377,13 @@ def write_status(current=None):
         ax, ay = block_anchor(bx, by)
         im = Image.open(fn)
         lay['blocks'][f[:-4]] = [ax, ay, im.size[0], im.size[1]]
+    # zusaetzliche keys (z.B. content-crop-rect) aus der alten layout.json behalten
+    try:
+        old = json.load(open(os.path.join(args.workdir, 'layout.json')))
+        for k, v in old.items():
+            if k not in lay: lay[k] = v
+    except Exception:
+        pass
     _tmp = os.path.join(args.workdir, f'layout_{args.shard}.tmp')
     with open(_tmp, 'w') as f: json.dump(lay, f)
     try: os.replace(_tmp, os.path.join(args.workdir, 'layout.json'))
@@ -389,16 +418,27 @@ for k, (bx, by) in enumerate(todo):
 # --- finale bigtiff -----------------------------------------------------------
 import tifffile
 def assemble():
-    """alle block-pngs -> island.tif (jpeg, tiled, 512er tiles, gestreamt)."""
+    """alle block-pngs -> island.tif (jpeg, tiled, 512er tiles, gestreamt).
+    wird auf das content-rect aus layout.json gecroppt (fuell-rand weg)."""
     CH = 4096
+    lx0, ly0, lx1, ly1 = 0, 0, W_px, H_px
+    try:
+        c = json.load(open(os.path.join(args.workdir, 'layout.json'))).get('content')
+        if c and c[2] > c[0] and c[3] > c[1]:
+            lx0, ly0, lx1, ly1 = c
+            print(f'content-crop: {lx0},{ly0} - {lx1},{ly1}')
+    except Exception:
+        pass
     def bands():
-        for y0 in range(0, H_px, CH):
-            band = np.full((min(CH, H_px-y0), W_px, 3), SEA, np.uint8)
+        for y0 in range(ly0, ly1, CH):
+            band = np.full((min(CH, ly1-y0), lx1-lx0, 3), SEA, np.uint8)
+            info = {}
             for f in os.listdir(blocks_dir):
                 if not f.endswith('.png'): continue
                 bx, by = int(f[:2]), int(f[3:5])
                 img = np.asarray(Image.open(os.path.join(blocks_dir, f)))
                 ax, ay = block_anchor(bx, by)
+                info[f] = (ax, ay, img.shape[1], img.shape[0])
                 x0, y0c, x1, y1 = cell_bounds(bx, by)
                 iw, ih = ax + img.shape[1], ay + img.shape[0]
                 regs = [(x0, y0c, x1, y1)]
@@ -407,19 +447,52 @@ def assemble():
                 if by == nby-1: regs.append((ax, y0c-10000, iw, y0c))
                 if by == 0:     regs.append((ax, y1, iw, y1+10000))
                 for (rx0, ry0c, rx1, ry1) in regs:
-                    vx0, vx1 = max(rx0, ax, 0), min(rx1, ax + img.shape[1], W_px)
-                    vy0, vy1 = max(ry0c, ay, 0), min(ry1, ay + img.shape[0], H_px)
+                    vx0, vx1 = max(rx0, ax, lx0), min(rx1, ax + img.shape[1], lx1)
+                    vy0, vy1 = max(ry0c, ay, ly0), min(ry1, ay + img.shape[0], ly1)
                     cy0, cy1 = max(vy0, y0), min(vy1, y0+CH)
                     if cy1 <= cy0 or vx1 <= vx0: continue
-                    band[cy0-y0:cy1-y0, vx0:vx1] = \
+                    band[cy0-y0:cy1-y0, vx0-lx0:vx1-lx0] = \
                         img[cy0-ay:cy1-ay, vx0-ax:vx1-ax]
+            # pass 2: naht-schlitze (exakte fuellfarbe) aus ueberlapp fuellen
+            gap = (band == SEA).all(2)
+            if gap.any():
+                for f in info:
+                    ax, ay, bw, bh = info[f]
+                    vx0, vx1 = max(ax, lx0), min(ax + bw, lx1)
+                    vy0, vy1 = max(ay, y0), min(ay + bh, y0 + band.shape[0])
+                    cy0, cy1 = max(vy0, y0), min(vy1, y0 + band.shape[0])
+                    if cy1 <= cy0 or vx1 <= vx0: continue
+                    sub = gap[cy0-y0:cy1-y0, vx0-lx0:vx1-lx0]
+                    if not sub.any(): continue
+                    img = np.asarray(Image.open(os.path.join(blocks_dir, f)))
+                    src = img[cy0-ay:cy1-ay, vx0-ax:vx1-ax]
+                    fill = sub & (src != SEA).any(2)
+                    band[cy0-y0:cy1-y0, vx0-lx0:vx1-lx0][fill] = src[fill]
+                    gap[cy0-y0:cy1-y0, vx0-lx0:vx1-lx0] &= ~fill
             yield band
-    with tifffile.TiffWriter(args.out, bigtiff=True) as tif:
-        for band in bands():
-            tif.write(band, tile=(512, 512), compression='jpeg')
+    # single-page: alles in ein memmap-array -> EINE seite. tif.write pro band
+    # wuerde 22 einzelne seiten erzeugen -> kein viewer kann das oeffnen.
+    hh, ww = ly1 - ly0, lx1 - lx0
+    raw = os.path.join(args.workdir, '_assemble.raw')
+    mm = np.memmap(raw, dtype=np.uint8, mode='w+', shape=(hh, ww, 3))
+    off = 0
+    for band in bands():
+        mm[off:off + band.shape[0]] = band
+        off += band.shape[0]
+        print(f'  band {off}/{hh}', flush=True)
+    mm.flush()
+    tifffile.imwrite(args.out, mm, bigtiff=True, tile=(512, 512),
+                     compression='jpeg')
+    del mm
+    os.remove(raw)
 
 existing = set(f[:-4] for f in os.listdir(blocks_dir) if f.endswith('.png'))
 missing_b = [(bx, by) for (bx, by) in todo_all if f'{bx:02d}_{by:02d}' not in existing]
+if args.preview_only:
+    write_status()
+    update_preview()
+    print('preview-only fertig')
+    sys.exit(0)
 if missing_b:
     print(f'{len(missing_b)} bloecke fehlen noch -> bigtiff erst wenn komplett')
     update_preview()
