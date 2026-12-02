@@ -38,18 +38,41 @@ h1{font-size:20px;color:#e8a04a;padding:14px 16px 2px;margin:0}
 
 <div class="sect">downloads</div>
 <div id="dlbox">
-&bull; <b>alles auf MEGA</b> — 25 sektoren full-res (~83&nbsp;mb je),
-gesamtkarte <b>island.jpg</b> 30&nbsp;000&nbsp;px (300&nbsp;mb),
-<b>island_cog.tif</b> (89&nbsp;580²&nbsp;px, ~3&nbsp;gb, QGIS-Format):<br>
-<a id="megalink" href="#">mega-ordner (link folgt)</a>
+&bull; gesamtkarte <a href="https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM">island.jpg</a> 30&nbsp;000&nbsp;px (300&nbsp;mb)<br>
+&bull; volle datei <a href="https://mega.nz/file/MQxxGTJb#legu7OdmJ0RbkMiNIHjjWCMfKLkH-vZKdH5Jn_ZTFTY">island_cog.tif</a> (89&nbsp;580²&nbsp;px, ~3&nbsp;gb, QGIS-Format)<br>
+&bull; sektoren einzeln: klick auf eine kachel oben (~83&nbsp;mb jpg)
 </div>
 <script>
-const MEGA='MEGA_LINK';  /* mega-ordner-link hier eintragen */
-document.getElementById('megalink').href=MEGA;
+const LINKS={
+A0:'wNwxxDaB#-B0xXofM-JCImlW-cFghHEbqgOIVc_IuAfQfClBTsw0',
+A1:'kA4iWLTZ#2IAWe74uhSK0w4ULtdgtqh04xGMEcXWZTMnlSpAMVYE',
+A2:'lIx0FB6C#qCiTUiwurBv_8GVsJQt1d6LT1_hQaKjMpWmHnC6KJdU',
+A3:'VNgFlCwK#xtSNq5VZ6oQrDMJEdGqvF4uDtxNihIUPV_VC0AIguoY',
+A4:'FRY2QKYI#cqpTzbTKrioqxjGoQCwnG9ZcRfmuc6qoRaFBAXLOfPU',
+B0:'RIQXnKKY#AgJgsylrjkaQG_yurXvo2tiqSeV_z2ciWciGUCYmi5U',
+B1:'kA5QwYQa#SgvUIAbmXMnmnU9m23tSvNt5aE8nLu-GyoA4zRJH_gw',
+B2:'QBZyCKjD#6sXq8yW9yEA3gNQqMHDcprmP89TPsyAT-MH6_TYtGg8',
+B3:'sQIhgKCI#tgdIppWPv8TYzxjJZLD9Hmmm7urqWD10VeIeu4-8qW4',
+B4:'9N5gnTzD#GrxFaOjRuE8MgT7sB4ZyEsfCd6-52bZSeqoSwKQbAbk',
+C0:'NJACAQID#Ol7LN1hutx4l-lE0ClCl1O--JqM3pFNM33bhyd2iXmI',
+C1:'0YwGTLyT#bK1eBmd9cJZaEiKr2zIPCT-4HS7x1cb4QrtxHBwEkAw',
+C2:'xcxQRRAD#aE9ANuiOx2SsquLmam3G_jhV0ApeUp6PRoIdt0KBhEw',
+C3:'lcgBjLzT#P_ngBc7dtQnATdoDGQwCIgnqJp6bV91TLoOF-keQ8s0',
+C4:'tIw21TbL#rIuujMrJlMcpNPK-yIHvdlgAOp0FJh2tfIrirJnNw2w',
+D0:'tMQ3mSha#6VKXZLq_o_yVRe_av8FVHM0CGCEzLxB_XyBDtKA9QM0',
+D1:'kUJkTTRa#QW5zo0CXdn5N7J1MfB_jY5VdfkquqynGqf-u3VNGedE',
+D2:'xJ4EjaDQ#fZo2io5u7vSCYHLnOVz-hOaqgsL-Zy0BVEDaddPYaI8',
+D3:'QchilSgb#6X5jue_RgdNsdFiDZnNYWhOM34aEcmv87hAEV584mbI',
+D4:'RUg1GYAA#zUMTNb2Pjoe6nFjzUqQCzJTUNfTvv2U4zrwr1JlL2a0',
+Z0:'IZYFACKZ#lnFS-pKcAq5b5ew63VDtQ-WCeSAUKIpZ04LaMjWNwHU',
+Z1:'ZFpCzbTJ#ScjirZxrlyj0lkEfeccwirfwxn7xV4uA3FEW-HDDcB8',
+Z2:'tQJU2Yja#7zv0EbrLjjd-TimJH2PzyDPpwx0RB6fiq0BM3TWQM3A',
+Z3:'dFhTjTgJ#d2Zkkw_DQIWNj3Hvw0KsIgwrRXMROWTkqk9m6LTVEGo',
+Z4:'hd52BSAR#izBBGOuMvO1vJYjpAhcmiB3nlrb0p6qWLuh6hI8juy4'};
 const g=document.getElementById('grid');
 for(let r=0;r<5;r++)for(let c=0;c<5;c++){
   const sec='DCBAZ'[r]+'01234'[c], a=document.createElement('a');
-  a.className='c'; a.href=MEGA; a.target='_blank';
+  a.className='c'; a.href='https://mega.nz/file/'+LINKS[sec]; a.target='_blank';
   a.innerHTML=`<span class="lb">${sec}</span>
     <span class="dl">${sec}.jpg ↓</span>
     <img loading="lazy" src="sectors/${sec}.jpg">`;
