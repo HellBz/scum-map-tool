@@ -401,6 +401,62 @@ fetch('/api/ilayout').then(r=>r.json()).then(l=>{
 </script></body></html>"""
 
 # --- island-tile dienst -------------------------------------------------------
+SECTORS_PAGE = """<!doctype html><html><head><meta charset="utf-8">
+<title>SCUM Sektoren</title><style>
+html,body{margin:0;background:#101418;color:#cfd8e3;font:13px monospace}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px}
+.c{position:relative;aspect-ratio:1;background:#1a222c;border:1px solid #2a3542;
+   cursor:pointer;overflow:hidden}
+.c img{width:100%;height:100%;object-fit:cover;display:block}
+.c .lb{position:absolute;left:5px;top:3px;color:#e8a04a;font:700 16px monospace;
+   text-shadow:0 0 4px #000}
+.c .dim{position:absolute;right:5px;bottom:3px;color:#9fb0c0;font-size:10px;
+   text-shadow:0 0 3px #000}
+.c.miss img{display:none}.c.miss::after{content:'exportiert noch…';
+   position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+   color:#5a6a7a;font-size:11px}
+#mv{position:fixed;inset:0;background:#000d;display:none;flex-direction:column}
+#mvt{display:flex;gap:8px;align-items:center;padding:6px;background:#000a}
+#mvt button{background:#222;color:#fff;border:1px solid #555;border-radius:4px;
+   padding:4px 10px;cursor:pointer;font:12px monospace}
+#mvb{flex:1;overflow:auto}#mvb img{display:block}
+</style></head><body>
+<div id="grid"></div>
+<div id="mv"><div id="mvt"><b id="mvn"></b>
+<button onclick="zs(.25)">25%</button><button onclick="zs(.5)">50%</button>
+<button onclick="zs(1)">100%</button>
+<span id="mzi"></span>
+<button style="margin-left:auto"
+  onclick="document.getElementById('mv').style.display='none'">✕ esc</button>
+</div><div id="mvb"><img id="mi"></div></div>
+<script>
+let meta={},cur=null;
+const g=document.getElementById('grid');
+for(let r=0;r<5;r++)for(let c=0;c<5;c++){       // D..Z oben->unten, 0..4 links->rechts
+  const sec='DCBAZ'[r]+'01234'[c], d=document.createElement('div');
+  d.className='c';
+  d.innerHTML=`<span class="lb">${sec}</span><span class="dim" id="d_${sec}"></span>`;
+  const im=new Image(); im.loading='lazy';
+  im.onerror=()=>d.classList.add('miss');
+  im.src='/sec_prev/'+sec+'.jpg?v='+(Math.random()*1e9|0);
+  d.append(im); d.onclick=()=>open_sec(sec); g.append(d);
+}
+fetch('/sectors_status').then(r=>r.json()).then(m=>{meta=m;
+  for(const[s,v]of Object.entries(m))
+    if(document.getElementById('d_'+s))
+      document.getElementById('d_'+s).textContent=v[2]+'×'+v[3];});
+function open_sec(s){cur=s;document.getElementById('mvn').textContent='sektor '+s;
+  const im=document.getElementById('mi'); im.removeAttribute('src');
+  im.src='/sec_img/'+s+'.jpg?w=8192'; zs(.5);
+  document.getElementById('mv').style.display='flex'}
+function zs(f){if(!cur)return;const im=document.getElementById('mi'),m=meta[cur];
+  im.style.width=Math.round(8192*f)+'px';
+  document.getElementById('mzi').textContent=m?
+    'anzeige ~'+Math.round(m[2]*f/2)+'px | echt '+m[2]+'×'+m[3]:''}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')document.getElementById('mv').style.display='none'});
+</script></body></html>"""
+
 import io, math
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
@@ -625,6 +681,29 @@ class H(http.server.BaseHTTPRequestHandler):
         if path == '/': self._send(PAGE)
         elif path == '/island': self._send(ISLAND_PAGE)
         elif path == '/insel': self._send(INSEL_PAGE)
+        elif path == '/sectors': self._send(SECTORS_PAGE)
+        elif path == '/sectors_status':
+            sj = os.path.join(BASE, 'island_work', 'sectors', 'sectors.json')
+            self._send(open(sj,'rb').read() if os.path.exists(sj) else b'{}',
+                       'application/json')
+        elif path.startswith('/sec_img/'):
+            # sektor-vollbild, optional serverseitig verkleinert (?w=)
+            f = os.path.join(BASE, 'island_work', 'sectors',
+                             os.path.basename(path[8:]))
+            w = int(q.get('w', ['0'])[0] or 0)
+            if not os.path.isfile(f): self._send(b'', code=404)
+            elif w > 0:
+                im = Image.open(f); im.load()
+                if w < im.width:
+                    im = im.resize((w, int(im.height * w / im.width)))
+                b = io.BytesIO(); im.convert('RGB').save(b, 'JPEG', quality=88)
+                self._send(b.getvalue(), 'image/jpeg')
+            else: self._send(open(f,'rb').read(), 'image/jpeg')
+        elif path.startswith('/sec_prev/'):
+            f = os.path.join(BASE, 'island_work', 'sectors', 'prev',
+                             os.path.basename(path[10:]))
+            if os.path.isfile(f): self._send(open(f,'rb').read(), 'image/jpeg')
+            else: self._send(b'', code=404)
         elif path == '/api/ilayout':
             self._send(json.dumps(ilayout()), 'application/json')
         elif path.startswith('/itile/'):
