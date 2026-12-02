@@ -12,6 +12,19 @@ h1{font-size:20px;color:#e8a04a;padding:14px 16px 2px;margin:0}
 #zoombar{position:absolute;right:8px;top:8px;display:flex;gap:4px}
 #zoombar button{background:#000a;color:#fff;border:1px solid #555;
   border-radius:4px;padding:4px 10px;font:12px monospace;cursor:pointer}
+#ovdl{position:absolute;right:8px;bottom:8px;background:#000a;color:#e8a04a;
+  border:1px solid #555;border-radius:4px;padding:4px 12px;font:700 14px monospace;
+  cursor:pointer}
+#ovdl:hover{border-color:#e8a04a}
+#ask{position:fixed;inset:0;background:#0009;display:none;
+  align-items:center;justify-content:center;z-index:9}
+#ask .box{background:#1a222c;border:1px solid #2a3542;border-radius:8px;
+  padding:18px 22px;font:14px monospace;text-align:center;max-width:320px}
+#ask .box b{color:#e8a04a}
+#ask .row{margin-top:14px;display:flex;gap:10px;justify-content:center}
+#ask button{background:#222;color:#fff;border:1px solid #555;border-radius:4px;
+  padding:6px 18px;font:13px monospace;cursor:pointer}
+#ask button:hover{border-color:#e8a04a}
 #grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:0 16px 6px}
 .c{position:relative;display:block;aspect-ratio:1;background:#1a222c;
    border:1px solid #2a3542;overflow:hidden;text-decoration:none}
@@ -31,7 +44,10 @@ h1{font-size:20px;color:#e8a04a;padding:14px 16px 2px;margin:0}
 
 <div class="sect">übersicht <span class="note" style="display:inline;padding:0 0 0 8px">(kleine vorschau — echte karte ist ~89&nbsp;000 px breit)</span></div>
 <div id="ovwrap"><img id="ovimg" src="island_preview.jpg">
-<div id="zoombar"><button onclick="z(1.6)">+</button><button onclick="z(1/1.6)">−</button><button onclick="rz()">fit</button></div></div>
+<div id="zoombar"><button onclick="z(1.6)">+</button><button onclick="z(1/1.6)">−</button><button onclick="rz()">fit</button></div>
+<button id="ovdl" title="island.jpg laden">↓</button></div>
+<div id="ask"><div class="box"><div id="asktxt"></div>
+<div class="row"><button id="askyes">ja, weiter zu mega</button><button id="askno">nein</button></div></div></div>
 
 <div class="sect">sektoren <span class="note" style="display:inline;padding:0 0 0 8px">(klick = download ~83&nbsp;mb jpg, via mega)</span></div>
 <div id="grid"></div>
@@ -70,9 +86,20 @@ Z2:'tQJU2Yja#7zv0EbrLjjd-TimJH2PzyDPpwx0RB6fiq0BM3TWQM3A',
 Z3:'dFhTjTgJ#d2Zkkw_DQIWNj3Hvw0KsIgwrRXMROWTkqk9m6LTVEGo',
 Z4:'hd52BSAR#izBBGOuMvO1vJYjpAhcmiB3nlrb0p6qWLuh6hI8juy4'};
 const g=document.getElementById('grid');
+const ask=document.getElementById('ask'),asktxt=document.getElementById('asktxt');
+let pend=null;
+function dl(url,txt){pend=url;asktxt.innerHTML=txt;ask.style.display='flex'}
+document.getElementById('askyes').onclick=()=>{ask.style.display='none';open(pend,'_blank')};
+document.getElementById('askno').onclick=()=>{ask.style.display='none'};
+ask.onclick=e=>{if(e.target===ask)ask.style.display='none'};
+document.getElementById('ovdl').onclick=e=>{e.stopPropagation();
+  dl('https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM',
+     '<b>island.jpg</b><br>gesamtkarte 30 000 px &middot; ~300 mb<br>auf mega laden?')};
 for(let r=0;r<5;r++)for(let c=0;c<5;c++){
   const sec='DCBAZ'[r]+'01234'[c], a=document.createElement('a');
-  a.className='c'; a.href='https://mega.nz/file/'+LINKS[sec]; a.target='_blank';
+  a.className='c'; a.href='javascript:void 0';
+  a.onclick=()=>dl('https://mega.nz/file/'+LINKS[sec],
+    '<b>sektor '+sec+'.jpg</b><br>~17 600 px &middot; ~83 mb<br>auf mega laden?');
   a.innerHTML=`<span class="lb">${sec}</span>
     <span class="dl">${sec}.jpg ↓</span>
     <img loading="lazy" src="sectors/${sec}.jpg">`;
