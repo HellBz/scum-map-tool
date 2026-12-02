@@ -377,6 +377,15 @@ def write_status(current=None):
         ax, ay = block_anchor(bx, by)
         im = Image.open(fn)
         lay['blocks'][f[:-4]] = [ax, ay, im.size[0], im.size[1]]
+    # alignment-korrekturen (ueberlapp-matching) wieder anwenden
+    try:
+        ac = json.load(open(os.path.join(args.workdir, 'align.json')))
+        for k, (dx, dy) in ac.items():
+            if k in lay['blocks']:
+                lay['blocks'][k][0] += dx
+                lay['blocks'][k][1] += dy
+    except Exception:
+        pass
     # zusaetzliche keys (z.B. content-crop-rect) aus der alten layout.json behalten
     try:
         old = json.load(open(os.path.join(args.workdir, 'layout.json')))

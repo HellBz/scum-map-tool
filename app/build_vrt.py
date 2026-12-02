@@ -46,8 +46,8 @@ for f in sorted(os.listdir(BLOCK)):
     if by == 0:     regs.append((ax, y1, ax+bw, y1+10000,   True))
     for (rx0, ry0, rx1, ry1, is_margin) in regs:
         e = 0 if is_margin else EXP
-        vx0, vx1 = max(rx0-e, ax, 0), min(rx1+e, ax+bw)
-        vy0, vy1 = max(ry0-e, ay, 0), min(ry1+e, ay+bh)
+        vx0, vx1 = max(rx0-e, ax, LX0), min(rx1+e, ax+bw, LX1)
+        vy0, vy1 = max(ry0-e, ay, LY0), min(ry1+e, ay+bh, LY1)
         if vx1 <= vx0 or vy1 <= vy0: continue
         # dst = insel-koord - content-ursprung
         d = (vx0-LX0, vy0-LY0, vx1-vx0, vy1-vy0)

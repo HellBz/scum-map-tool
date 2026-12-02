@@ -34,6 +34,12 @@ for sy in range(5):
         t = cell_top(2 * sy + 1) - CY0
         r = cell_right(2 * sx) - CX0
         b = cell_bot(2 * sy) - CY0
+        # rand-sektoren: bis zum content-rand erweitern (zell-grid endet bei
+        # 5952m, weltgrenze bei 6198/6199m -> sonst fehlt der rand-streifen)
+        if sx == 4: l = 0                        # 'X0' ost -> bild-links
+        if sx == 0: r = RW                       # 'X4' west -> bild-rechts
+        if sy == 4: t = 0                        # 'D' nord -> bild-oben
+        if sy == 0: b = RH                       # 'Z' sued -> bild-unten
         x0, y0 = max(0, int(round(l))), max(0, int(round(t)))
         x1, y1 = min(RW, int(round(r))), min(RH, int(round(b)))
         w, h = x1 - x0, y1 - y0
