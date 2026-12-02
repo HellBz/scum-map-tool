@@ -35,3 +35,7 @@ scumstudio/**/obj/
 # OS-muell
 Thumbs.db
 desktop.ini
+
+# vorschaubilder fuer README sind erwünscht
+!docs/
+!docs/**
