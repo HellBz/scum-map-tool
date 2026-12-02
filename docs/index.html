@@ -1,31 +1,71 @@
 <!doctype html><html><head><meta charset="utf-8">
-<title>SCUM Insel-Karte</title><meta name="viewport" content="width=device-width">
+<title>SCUM Insel-Karte — 17 cm/px</title><meta name="viewport" content="width=device-width">
 <style>
-html,body{margin:0;background:#101418;color:#cfd8e3;font:14px monospace}
-h1{font-size:18px;color:#e8a04a;padding:12px 14px 4px;margin:0}
-.sub{padding:0 14px 10px;color:#7d8b99;font-size:12px}
-.sub a{color:#9fc4e8}
-img.ov{width:100%;display:block}
-#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:10px}
+html,body{margin:0;background:#101418;color:#cfd8e3;font:14px/1.5 monospace}
+h1{font-size:20px;color:#e8a04a;padding:14px 16px 2px;margin:0}
+.sub{padding:0 16px 10px;color:#8b99a7;font-size:12px}
+.sub a,a{color:#9fc4e8}
+.sect{padding:14px 16px 6px;color:#e8a04a;font-weight:700}
+.note{padding:0 16px 10px;color:#8b99a7;font-size:12px}
+#ovwrap{position:relative;margin:0 16px;border:1px solid #2a3542;overflow:hidden}
+#ovimg{width:100%;display:block}
+#zoombar{position:absolute;right:8px;top:8px;display:flex;gap:4px}
+#zoombar button{background:#000a;color:#fff;border:1px solid #555;
+  border-radius:4px;padding:4px 10px;font:12px monospace;cursor:pointer}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:0 16px 6px}
 .c{position:relative;display:block;aspect-ratio:1;background:#1a222c;
    border:1px solid #2a3542;overflow:hidden;text-decoration:none}
 .c img{width:100%;height:100%;object-fit:cover;display:block}
-.c .lb{position:absolute;left:5px;top:3px;color:#e8a04a;font:700 16px monospace;
+.c .lb{position:absolute;left:5px;top:2px;color:#e8a04a;font:700 15px monospace;
    text-shadow:0 0 4px #000}
+.c .dl{position:absolute;right:5px;bottom:3px;color:#9fb0c0;font-size:10px;
+   text-shadow:0 0 3px #000}
+.c:hover .dl{color:#e8a04a}
+#dlbox{padding:10px 16px 20px;font-size:13px;line-height:1.9}
+#dlbox code{background:#1a222c;padding:1px 5px;border-radius:3px}
 </style></head><body>
-<h1>SCUM Insel-Karte — 17&nbsp;cm/px</h1>
-<div class="sub">vollaufl&ouml;sung als
-<a href="https://github.com/HellBz/scum-map-tool/releases/tag/map-v1">release-assets</a>
-&middot; klick auf sektor &rarr; zoom-ansicht</div>
-<img class="ov" src="island_preview.jpg">
+<h1>SCUM Insel-Karte</h1>
+<div class="sub">komplette spiel-welt als screenshot-mosaik &middot;
+<b>17&nbsp;cm/px</b> &middot; ~89.000&nbsp;px breit &middot; 25 sektoren
+&middot; <a href="https://github.com/HellBz/scum-map-tool">github.com/HellBz/scum-map-tool</a></div>
+
+<div class="sect">übersicht <span class="note" style="display:inline;padding:0 0 0 8px">(kleine vorschau — echte karte ist ~89&nbsp;000 px breit)</span></div>
+<div id="ovwrap"><img id="ovimg" src="island_preview.jpg">
+<div id="zoombar"><button onclick="z(1.6)">+</button><button onclick="z(1/1.6)">−</button><button onclick="rz()">fit</button></div></div>
+
+<div class="sect">sektoren <span class="note" style="display:inline;padding:0 0 0 8px">(klick = zoom-ansicht · ↓ = full-res ~83&nbsp;mb)</span></div>
 <div id="grid"></div>
+
+<div class="sect">downloads</div>
+<div id="dlbox">
+&bull; einzelne sektoren: in der zoom-ansicht rechts oben <b>full-res ↓</b>
+oder direkt <code>…/releases/download/map-v1/D1.jpg</code><br>
+&bull; gesamtkarte 30&nbsp;000&nbsp;px (300&nbsp;mb):
+<a href="https://github.com/HellBz/scum-map-tool/releases/download/map-v1/island.jpg">island.jpg</a><br>
+&bull; volle datei <b>island_cog.tif</b> (89&nbsp;580²&nbsp;px, ~3&nbsp;gb, QGIS-Format):
+link folgt — über GitHub-2GB-limit hinaus<br>
+&bull; alles zusammen: <a href="https://github.com/HellBz/scum-map-tool/releases/tag/map-v1">release map-v1</a>
+</div>
 <script>
 const REL='https://github.com/HellBz/scum-map-tool/releases/download/map-v1/';
 const g=document.getElementById('grid');
 for(let r=0;r<5;r++)for(let c=0;c<5;c++){
   const sec='DCBAZ'[r]+'01234'[c], a=document.createElement('a');
   a.className='c'; a.href='sector.html?s='+sec;
-  a.innerHTML=`<span class="lb">${sec}</span><img loading="lazy" src="sectors/${sec}.jpg">`;
+  a.innerHTML=`<span class="lb">${sec}</span>
+    <span class="dl">${sec}.jpg ↓</span>
+    <img loading="lazy" src="sectors/${sec}.jpg">`;
   g.append(a);
 }
+// uebersicht: einfacher zoom per css-transform um klick-punkt
+const w=document.getElementById('ovwrap'),im=document.getElementById('ovimg');
+let zc=1,ox=0,oy=0;
+function ap(){im.style.transformOrigin='0 0';
+  im.style.transform=`translate(${ox}px,${oy}px) scale(${zc})`}
+function z(k){zc=Math.min(6,Math.max(1,zc*k));ap()}
+function rz(){zc=1;ox=oy=0;ap()}
+w.addEventListener('pointerdown',e=>{const sx=e.clientX-ox,sy=e.clientY-oy;
+  const mv=ev=>{ox=ev.clientX-sx;oy=ev.clientY-sy;ap()};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up)};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up)});
 </script></body></html>
