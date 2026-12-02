@@ -1,11 +1,35 @@
-# scum-map-tool
+# SCUM Map Tool
 
-High-resolution screenshot tool for the entire SCUM island map.
+**High-resolution screenshot tool for the entire SCUM island map.**
 
-Renders the full 15x15 km game world as a tile mosaic (17.1 cm/px,
-~88,000 x 88,000 px output) through a **patched ScumStudio CLI** —
+Renders the full 15x15 km game world as a tile mosaic — **17.1 cm/px**,
+~89,000 x 89,000 px output — through a **patched ScumStudio CLI**,
 with automatic drift correction, world-anchored compositing and a
 live status page.
+
+## The map
+
+[![island](docs/island_preview.jpg)](https://hellbz.github.io/scum-map-tool/)
+
+Full resolution files are hosted on **MEGA** — 25 sector JPGs
+(~17.6k px each), the 30k
+[`island.jpg`](https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM)
+and the 3 GB
+[`island_cog.tif`](https://mega.nz/file/MQxxGTJb#legu7OdmJ0RbkMiNIHjjWCMfKLkH-vZKdH5Jn_ZTFTY).
+Pick a sector on the [map page](https://hellbz.github.io/scum-map-tool/) —
+or right here:
+
+| D0 | D1 | D2 | D3 | D4 |
+|---|---|---|---|---|
+| [![D0](docs/sectors/D0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D1](docs/sectors/D1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D2](docs/sectors/D2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D3](docs/sectors/D3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![D4](docs/sectors/D4.jpg)](https://hellbz.github.io/scum-map-tool/) |
+| C0 | C1 | C2 | C3 | C4 |
+| [![C0](docs/sectors/C0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C1](docs/sectors/C1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C2](docs/sectors/C2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C3](docs/sectors/C3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![C4](docs/sectors/C4.jpg)](https://hellbz.github.io/scum-map-tool/) |
+| B0 | B1 | B2 | B3 | B4 |
+| [![B0](docs/sectors/B0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B1](docs/sectors/B1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B2](docs/sectors/B2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B3](docs/sectors/B3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![B4](docs/sectors/B4.jpg)](https://hellbz.github.io/scum-map-tool/) |
+| A0 | A1 | A2 | A3 | A4 |
+| [![A0](docs/sectors/A0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A1](docs/sectors/A1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A2](docs/sectors/A2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A3](docs/sectors/A3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![A4](docs/sectors/A4.jpg)](https://hellbz.github.io/scum-map-tool/) |
+| Z0 | Z1 | Z2 | Z3 | Z4 |
+| [![Z0](docs/sectors/Z0.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z1](docs/sectors/Z1.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z2](docs/sectors/Z2.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z3](docs/sectors/Z3.jpg)](https://hellbz.github.io/scum-map-tool/) | [![Z4](docs/sectors/Z4.jpg)](https://hellbz.github.io/scum-map-tool/) |
 
 ## Quick start
 
@@ -17,30 +41,6 @@ start.bat 8      :: with 8 shards
 Status page:  http://localhost:27721/island  (grid + live map, click = force-load)
 Zoom viewer:  http://localhost:27721/insel
 Sector grid:  http://localhost:27721/sectors
-
-## Map preview
-
-[![island](docs/island_preview.jpg)](https://hellbz.github.io/scum-map-tool/)
-
-Full resolution files are hosted on
-[MEGA](https://mega.nz/file/oUhDnbqD#GhmAWPIG4njPyHXmHq7YGX9PfZWcCLZ1rP8fy__YMsM):
-25 sector JPGs (~17.6k px each), the 30k `island.jpg` and the 3 GB
-`island_cog.tif` — all linked per sector on the
-[map page](https://hellbz.github.io/scum-map-tool/).
-
-### Sectors — click a cell for the full-res download (~83 MB each)
-
-| D0 | D1 | D2 | D3 | D4 |
-|---|---|---|---|---|
-| [![D0](docs/sectors/D0.jpg)](https://mega.nz/file/tMQ3mSha#6VKXZLq_o_yVRe_av8FVHM0CGCEzLxB_XyBDtKA9QM0) | [![D1](docs/sectors/D1.jpg)](https://mega.nz/file/kUJkTTRa#QW5zo0CXdn5N7J1MfB_jY5VdfkquqynGqf-u3VNGedE) | [![D2](docs/sectors/D2.jpg)](https://mega.nz/file/xJ4EjaDQ#fZo2io5u7vSCYHLnOVz-hOaqgsL-Zy0BVEDaddPYaI8) | [![D3](docs/sectors/D3.jpg)](https://mega.nz/file/QchilSgb#6X5jue_RgdNsdFiDZnNYWhOM34aEcmv87hAEV584mbI) | [![D4](docs/sectors/D4.jpg)](https://mega.nz/file/RUg1GYAA#zUMTNb2Pjoe6nFjzUqQCzJTUNfTvv2U4zrwr1JlL2a0) |
-| C0 | C1 | C2 | C3 | C4 |
-| [![C0](docs/sectors/C0.jpg)](https://mega.nz/file/NJACAQID#Ol7LN1hutx4l-lE0ClCl1O--JqM3pFNM33bhyd2iXmI) | [![C1](docs/sectors/C1.jpg)](https://mega.nz/file/0YwGTLyT#bK1eBmd9cJZaEiKr2zIPCT-4HS7x1cb4QrtxHBwEkAw) | [![C2](docs/sectors/C2.jpg)](https://mega.nz/file/xcxQRRAD#aE9ANuiOx2SsquLmam3G_jhV0ApeUp6PRoIdt0KBhEw) | [![C3](docs/sectors/C3.jpg)](https://mega.nz/file/lcgBjLzT#P_ngBc7dtQnATdoDGQwCIgnqJp6bV91TLoOF-keQ8s0) | [![C4](docs/sectors/C4.jpg)](https://mega.nz/file/tIw21TbL#rIuujMrJlMcpNPK-yIHvdlgAOp0FJh2tfIrirJnNw2w) |
-| B0 | B1 | B2 | B3 | B4 |
-| [![B0](docs/sectors/B0.jpg)](https://mega.nz/file/RIQXnKKY#AgJgsylrjkaQG_yurXvo2tiqSeV_z2ciWciGUCYmi5U) | [![B1](docs/sectors/B1.jpg)](https://mega.nz/file/kA5QwYQa#SgvUIAbmXMnmnU9m23tSvNt5aE8nLu-GyoA4zRJH_gw) | [![B2](docs/sectors/B2.jpg)](https://mega.nz/file/QBZyCKjD#6sXq8yW9yEA3gNQqMHDcprmP89TPsyAT-MH6_TYtGg8) | [![B3](docs/sectors/B3.jpg)](https://mega.nz/file/sQIhgKCI#tgdIppWPv8TYzxjJZLD9Hmmm7urqWD10VeIeu4-8qW4) | [![B4](docs/sectors/B4.jpg)](https://mega.nz/file/9N5gnTzD#GrxFaOjRuE8MgT7sB4ZyEsfCd6-52bZSeqoSwKQbAbk) |
-| A0 | A1 | A2 | A3 | A4 |
-| [![A0](docs/sectors/A0.jpg)](https://mega.nz/file/wNwxxDaB#-B0xXofM-JCImlW-cFghHEbqgOIVc_IuAfQfClBTsw0) | [![A1](docs/sectors/A1.jpg)](https://mega.nz/file/kA4iWLTZ#2IAWe74uhSK0w4ULtdgtqh04xGMEcXWZTMnlSpAMVYE) | [![A2](docs/sectors/A2.jpg)](https://mega.nz/file/lIx0FB6C#qCiTUiwurBv_8GVsJQt1d6LT1_hQaKjMpWmHnC6KJdU) | [![A3](docs/sectors/A3.jpg)](https://mega.nz/file/VNgFlCwK#xtSNq5VZ6oQrDMJEdGqvF4uDtxNihIUPV_VC0AIguoY) | [![A4](docs/sectors/A4.jpg)](https://mega.nz/file/FRY2QKYI#cqpTzbTKrioqxjGoQCwnG9ZcRfmuc6qoRaFBAXLOfPU) |
-| Z0 | Z1 | Z2 | Z3 | Z4 |
-| [![Z0](docs/sectors/Z0.jpg)](https://mega.nz/file/IZYFACKZ#lnFS-pKcAq5b5ew63VDtQ-WCeSAUKIpZ04LaMjWNwHU) | [![Z1](docs/sectors/Z1.jpg)](https://mega.nz/file/ZFpCzbTJ#ScjirZxrlyj0lkEfeccwirfwxn7xV4uA3FEW-HDDcB8) | [![Z2](docs/sectors/Z2.jpg)](https://mega.nz/file/tQJU2Yja#7zv0EbrLjjd-TimJH2PzyDPpwx0RB6fiq0BM3TWQM3A) | [![Z3](docs/sectors/Z3.jpg)](https://mega.nz/file/dFhTjTgJ#d2Zkkw_DQIWNj3Hvw0KsIgwrRXMROWTkqk9m6LTVEGo) | [![Z4](docs/sectors/Z4.jpg)](https://mega.nz/file/hd52BSAR#izBBGOuMvO1vJYjpAhcmiB3nlrb0p6qWLuh6hI8juy4) |
 
 ## Layout
 
