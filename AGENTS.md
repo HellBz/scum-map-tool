@@ -7,10 +7,11 @@ the pipeline. Read this first.
 
 - Renders the entire SCUM island (15x15 km) as a screenshot mosaic:
   **17.05 cm/px**, final map **89,580 x 89,579 px**.
-- Source of truth for the working tree is
-  `C:\Users\stefa\Documents\SCUMControlMod\tools\map_render\` —
-  **edit there first**, then sync changes to this repo (`D:\GIT\scum-map-tool`).
-  The repo is a publish copy, not the dev copy.
+- Working tree lives in `D:\GIT\scum-map-tool\work\` (gitignored, ~124 GB
+  data: tiles/blocks/sectors/COG + island.psb). The `.py` tools exist in
+  two places: `work\*.py` (flat, runnable copy) and `app\*.py` (publish
+  copy in the repo layout). **Edit `app\` and sync to `work\`** — or vice
+  versa, but keep them identical.
 - Finished artifacts are NOT in the repo: ~3 GB of sector JPGs +
   `island_cog.tif` live on **MEGA** (links in `docs/index.html` `LINKS{}`).
 
@@ -22,7 +23,7 @@ start.bat 8      :: with 8 shards
 ```
 
 Server: `python app/map_server.py` -> http://localhost:27721
-(Windows: run from `tools\map_render`; GDAL tools need full path
+(Windows: run from `work\`; GDAL tools need full path
 `C:\Program Files\GDAL\gdal_translate.exe`.)
 
 ## The pipeline — 4 levels, bottom-up
